@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#153947"><title>捣蛋盲盒机 · V6.1 机内版</title>
+<meta name="theme-color" content="#153947"><title>捣蛋盲盒机 · V7 · 差点就拿到</title>
 <meta name="description" content="躲进盲盒机，等顾客亲手拆盒。拉闸、跳敲、抢镜，小心店长的手电！">
 <link rel="icon" href="data:,">
 <style>
@@ -12,13 +12,13 @@ canvas{display:block;width:100%;height:100%;outline:none;cursor:default;touch-ac
 #audioHint:empty{display:none}
 #rotate{display:none} @media(orientation:portrait){#rotate{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;position:fixed;inset:0;font-weight:bold;font-size:19px;background:radial-gradient(ellipse at top,#297789,#063145)}#rotate b{font-size:32px;color:#ffde59;margin:25px}#rotate:before{content:"↻";border:6px solid white;border-radius:22px;width:118px;height:60px;color:#ffde59;font:700 50px/60px sans-serif;transform:rotate(-15deg)}}
 </style></head><body>
-<canvas aria-label="捣蛋盲盒机。横屏游戏。回车开始，A D 移动，空格跳敲，J 拉闸或躲藏。Esc 暂停，M 切换声音。" tabindex="0"></canvas>
+<canvas aria-label="捣蛋盲盒机。横屏游戏。回车开始，J 按住拽回，松手弹射，空格跳敲，A D 移动。Esc 暂停，M 切换声音。" tabindex="0"></canvas>
 <div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;font-weight:bold;color:#fff9ba;background:#1a82b8">盲盒店开门啦…</div><div id="safe"></div><div id="rotate"><b>捣蛋盲盒机</b>把屏幕横过来，藏进机器，等顾客上钩！</div>
 <div id="audioHint" role="status"></div>
 <script>
 // Even a previously cached launcher should pick up the current release.
 (async () => {
-  let id = '8c0f06cf5569914303e33e50c29d78401a8d5238b6c1983bdddc4bae313af2ea';
+  let id = '153060cc853457ff7435903487464eb28fa65c75faf0ec4a5d5887fcaf3f72db';
   try {
     const version = await Promise.race([
       fetch('./version.json?t=' + Date.now(), {cache:'no-store'}).then(r => r.json()),

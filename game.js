@@ -5699,6 +5699,7 @@ function step(dt){
  clockTime+=dt;S.time+=dt;S.st+=dt;S.dt=dt;
  if(speech){speech.time+=dt;speech.left-=dt;if(speech.left<=0)speech=null}
  if(!running())return;
+ if(S.duel){duelTick(dt);return}
  for(const k of ['msgT','bannerT','peek','stun','flinch','hit','reverse','flash','shutter','knockT'])
   if(S[k]>0)S[k]=Math.max(0,S[k]-dt);
  S.shock*=Math.exp(-11*dt);
@@ -6305,7 +6306,10 @@ function foilBag(x,y,squeeze,opening,tilt,t,behind){
     oval(dx,dy,183,183,Packet.radial(dx,dy,183,'#fff9ce','#fff6aa70','#ffcb4700'));
     c.restore()
    }
-   toy(options.prize||'duck',dx,dy,launch*(171+28*flight),time,flight);
+   const huge=options.giant?ease((t-3.85)/.53):0;
+   const boing=options.giant?sin(PI*clamp((options.bounce||0)/.56)):0;
+   const size=launch*(171+28*flight+huge*(310+40*sin(time*7)+boing*112));
+   toy(options.prize||'duck',dx-112*huge,dy-55*huge-112*boing,size,time,flight);
    if(glow)for(let i=0;i<7;i++){
     const a=2*PI*i/7+time*.54,r=111+23*flight+14*cos(i*7+time*4);
     star(dx+cos(a)*r,dy+sin(a)*r,(8+5*sin(time*6+i))*glow,i%2?'#fff':'#ffe964')
@@ -6409,7 +6413,7 @@ function machineBack(){
  for(let j=0;j<2;j++){
   const on=S.hit>.26&&((S.hitX<599)===(j===0)),x=264+j*371;
   rounded(x,795,299,25,10,on?'#fff8a1':j?'#da9a49':'#2da1b8',on?'#ffcd4b':'#194663',4);
-  if(S.ch===1)label(j?'右':'左',x+151,852,28,j?'#ffcf7d':'#8afcff',950,'center',84,ink,6)
+  if(S.ch===1&&!S.duel)label(j?'右':'左',x+151,852,28,j?'#ffcf7d':'#8afcff',950,'center',84,ink,6)
  }
  rounded(-480,895,1658,111,29,gradient(894,112,'#c87f1b','#ffec79','#fdb32a','#c95712'));
  rounded(-416,998,1655,442,0,gradient(1000,193,'#274561','#14324e'));
@@ -6662,16 +6666,27 @@ function coverScreen(){
  const z=Math.min(W/2280,1.09);
  c.fillStyle='#173954';c.fillRect(0,0,W,H);
  c.save();c.translate(W/2-1196*z,526-516*z);c.scale(z,z);
- storeFloor();machineBack();dial();
- actor('me',755,807,365,{face:1,pose:'wave',lean:.13,mood:'wink'});
- customerAtCounter('pal',1482,823,-1,{reach:.5,grip:.77,peek:.3+.28*sin(clockTime*2)});
- partition(.92);
- popMarks(963,464);
+ storeFloor();machineBack();
+ const t=clockTime%4.6,pull=ease((t-1.26)/.36)*(1-ease((t-2.81)/.84)),reach=ease((t-.5)/1.01)*(1-ease((t-2.52)/.6));
+ const x=1463-pull*416,mx=752-pull*214,wow=sin(PI*clamp((t-1.45)/1.2));
+ const pts=Array.from({length:75},(_,j)=>{
+  const q=j/74;return [mix(mx+135,x-117,q),mix(720,755,q)+sin(PI*q)*(sin(24*PI*q)*11+25*(1-pull))]
+ });
+ path(pts,null,'#102f53',17,false);path(pts,null,'#ffbd14',10,false);path(pts,null,'#ffefab',3,false);
+ actor('me',mx,807-wow*67,346,{face:1,hand:[mx+135,712],both:true,lean:.02-pull*.24,mood:pull>.1?'wink':'happy',jump:wow>.05});
+ actor('pal',1906-reach*197,842-43*wow,476,{face:-1,hand:[1712-287*reach,684],both:reach>.4,lean:-reach*.31,mood:wow>.1?'wow':'happy',emote:wow>.15?'wince':'hope',gazeX:-1,gazeY:.39});
+ duelBox(x,818-67*wow,.13*wow);
+ partition(1);
+ if(pull>.5){popMarks(1702,333);bold('?!',1852,307,85,'#ffec4a',126,ink,9)}
+ else wantBubble({guest:challengers[0]},1640,276,1);
  c.restore();
  logo();
- label('V6.1',L+10,B-8,25,'#e9faff',750,'left',110,'#113253',4);
+ label('V7',L+10,B-8,25,'#e9faff',750,'left',110,'#113253',4);
  const w=clamp(W*.224,400,540),ax=R-w/2-26,ay=B-90;
- cta('start',ax,ay,w,125,'藏进机器');
+ cta('start',ax,ay,w,125,'开整！');
+ const sw=clamp(W*.157,253,346);
+ const tight=ax-w/2-sw-45<L+554;
+ cta('story',tight?ax:ax-w/2-sw/2-45,tight?ay-151:ay+9,sw,91,'故事模式',false);
  roundTool('mute',R-61,T+58,49);
  if(book){badge(R-365,T+60,'纪念册  '+popcount(book)+' / 3',267);target('album',R-365,T+60,283,92)}
  for(let [i,key,txt] of [[0,'listen','角色对白'],[1,'fxroom','音效试听']]){
@@ -6807,15 +6822,15 @@ function pausePanel(){
  const x=W/2;
  sheet('躲一会儿',1168,904);roundTool('close',x+490,158,42);
  const keys=['顾客自己拆。伸手时拉闸，后仰时松手。','贴耳时换边跳敲，换人时保持安静。','录像时靠右跳敲抢镜，或拉下卷帘。','听见暗号后可以回敲两下。光扫来时躲好。'];
- label(keys[S.ch],x,294,39,ink,840,'center',1073);
- label(touch?'左手走位，右手跳敲、拉闸或躲藏':'A / D    走位      空格    跳敲      J    机关 / 躲藏',x,361,33,'#446679',740,'center',1000);
+ label(S.duel?'伸手时按住。快松再骗，亮金再松能弹飞！':keys[S.ch],x,294,39,ink,840,'center',1073);
+ label(S.duel?(touch?'按住画面往回拽，银袋出现时点一下跳敲':'J  拽回      空格  跳敲      A / D  调整位置'):touch?'左手走位，右手跳敲、拉闸或躲藏':'A / D    走位      空格    跳敲      J    机关 / 躲藏',x,361,33,'#446679',740,'center',1000);
  cta('resume',x,474,750,97,'回到机舱');
  cta('mute',x-335,608,288,82,muted?'全部静音':'总声　开',false);
  cta('effects',x,608,288,82,effectsOn?'音效　开':'音效　关',false);
  cta('music',x+335,608,288,82,musicOn?'配乐　开':'配乐　关',false);
- cta('retry',x-235,741,417,86,'重玩本幕',false);cta('toggle',x+235,741,417,86,hinted?'关闭提示':'开启提示',false);
+ cta('retry',x-235,741,417,86,S.duel?'重开一局':'重玩本幕',false);cta('toggle',x+235,741,417,86,hinted?'关闭提示':'开启提示',false);
  cta('home',x-235,873,417,86,'回到店门',false);
- if(S.ch<3)cta('pass',x+235,873,417,86,'下一位顾客',false);
+ if(!S.duel&&S.ch<3)cta('pass',x+235,873,417,86,'下一位顾客',false);
 }
 function resultPanel(){
  const x=W/2;sheet(ends[S.ending],1228,887);
@@ -6848,7 +6863,7 @@ function voiceRoom(){
  const m=W/2, w=Math.min(1700,R-L-26),k=w/5;
  bold('盲盒店的熟面孔',m,132,79,'#fff',w-262,night,11);
  roundTool('close',R-63,T+60,48);
- label('V6.1  ·  轻剪版对白   /   与游戏内播放的 35 句同源',m,226,36,'#fff',760,'center',w-40);
+ label('挑一个熟面孔，听听他们说了什么',m,226,36,'#fff',760,'center',w-40);
  for(let i=0;i<GUESTS.length;i++){
   const id=GUESTS[i],v=VOICES[id+'1'],active=i===audition,u=m-2*k+i*k,cy=503-(active?19:0);
   rounded(u-k*.455,cy-192,k*.91,396,34,active?'#fff3a6':'#effaffee',active?'#ffd419':'white',7);
@@ -6886,6 +6901,695 @@ function soundShelf(){
  cta('close',x,966,390,82,'回到店门')
 }
 
+// One staggered fountain per bag. Keep its physics and render cache on this round.
+function rushBurst(a,x,y,n){
+ const flock=a.ducks||(a.ducks=[]);
+ const count=Math.min(Math.floor(n),20-flock.length);
+ for(let i=0;i<count;i++){
+  const j=flock.length, seed=(j*.61803399+.13)%1, depth=(j*.381966+.29)%1;
+  const w=65+58*seed, r=w*.41;
+  // The first duck skims through the hatch. Its siblings fan out over the counter.
+  const skid=i===0&&x>1380&&x<1730;
+  const vx=skid?-1040:(i%2?1:-1)*(315+560*((i*.4142+.22)%1));
+  const vy=skid?-382:-(i%4===1?1230:620+445*seed);
+  flock.push({x:x+Math.sign(vx)*15,y,vx,vy,w,r,depth,base:812+81*depth,
+   age:-i*.043,dir:Math.sign(vx),roll:.15*Math.sign(vx),wobble:0,
+   squash:0,ripple:0,air:true,hit:0,seed});
+ }
+}
+
+function rushBounce(a){
+ if(!a.ducks)return;
+ for(const d of a.ducks){
+  if(d.age<0)continue;
+  const jump=790+290*d.seed;
+  // A second knock can save a falling duck, without endless vertical acceleration.
+  d.vy=-Math.min(jump,Math.sqrt(2*2070*Math.max(0,d.y-224-d.r)));
+  d.vx=clamp(d.vx*.69+340*sin(d.age*8+18*d.depth),-920,920);
+  d.wobble=d.vx*.006;
+  if(!d.air)d.ripple=.25;
+  d.squash=.22;d.air=true;
+ }
+}
+
+function rushTick(a,dt){
+ const flock=a.ducks;
+ if(!flock||!flock.length||dt<=0)return;
+ const steps=Math.ceil(Math.min(dt,.12)*120), h=Math.min(dt,.12)/steps;
+ for(let step=0;step<steps;step++){
+  for(const d of flock){
+   d.age+=h;if(d.age<0)continue;
+   d.ripple=Math.max(0,d.ripple-h);d.hit=Math.max(0,d.hit-h);
+   d.squash*=Math.exp(-17*h);
+   d.vy+=2070*h;d.x+=d.vx*h;d.y+=d.vy*h;
+   d.vx*=Math.exp((d.air?-.18:-4.6)*h);
+   d.wobble+=(-47*d.roll-6.8*d.wobble)*h;
+   d.roll=clamp(d.roll+h*d.wobble,-.82,.82);
+  }
+  // Only neighbours at similar depths can collide. Mass scales with toy area.
+  for(let i=0;i<flock.length;i++){
+   const p=flock[i];if(p.age<.10)continue;
+   for(let j=i+1;j<flock.length;j++){
+    const q=flock[j], dz=Math.abs(q.depth-p.depth);
+    if(q.age<.10||dz>.39)continue;
+    const dx=q.x-p.x,dy=q.y-p.y,min=(p.r+q.r)*(1-.67*dz);
+    if(dx*dx+dy*dy>=min*min)continue;
+    const len=Math.hypot(dx,dy),nx=len?dx/len:1,ny=len?dy/len:0;
+    const wp=q.w*q.w/(p.w*p.w+q.w*q.w), wq=1-wp, sep=(min-len)*.74;
+    p.x-=nx*sep*wp;p.y-=ny*sep*wp;q.x+=nx*sep*wq;q.y+=ny*sep*wq;
+    const approach=(p.vx-q.vx)*nx+(p.vy-q.vy)*ny;
+    if(approach<=0)continue;
+    const push=approach*(approach<95?1:1.56);
+    p.vx-=nx*push*wp;p.vy-=ny*push*wp;q.vx+=nx*push*wq;q.vy+=ny*push*wq;
+    if(approach>230){
+     p.wobble-=nx*2;q.wobble+=nx*2;
+     p.squash=q.squash=.17;
+    }
+   }
+  }
+  for(const d of flock){
+   if(d.age<0)continue;
+   const r=d.r;
+   // Separate the two solid halves of the cabinet from the open slot.
+   let floor=d.base-r, top=220+r;
+   if(d.x>1110-r&&d.x<1210+r){
+    if(d.x>=1110&&d.x<=1210){
+     floor=Math.min(floor,816-r);top=445+r;
+     if(Math.abs(d.vx)<185)d.vx-=700*h;
+    }else if(d.y<445+r||d.y>816-r){
+     const side=d.x<1160?-1:1;
+     const overlapX=side<0?d.x-1110+r:1210+r-d.x;
+     const overlapY=d.y<445+r?445+r-d.y:d.y-816+r;
+     if(overlapY<=overlapX){
+      floor=Math.min(floor,816-r);top=445+r;
+     }else{
+      d.x=side<0?1110-r:1210+r;
+      if(d.vx*side<0){d.vx*=-.69;d.wobble+=side*3.6}
+     }
+    }
+   }
+   if(d.x<180+r||d.x>2260-r){
+    const side=d.x<800?1:-1;
+    d.x=side>0?180+r:2260-r;
+    d.vx=side*Math.abs(d.vx)*.72;d.wobble+=side*3;
+   }
+   if(d.y<top){d.y=top;d.vy=Math.abs(d.vy)*.49}
+   d.air=d.y<floor-.02;
+   if(d.y>=floor){
+    d.y=floor;
+    if(d.vy>135){
+     d.squash=clamp(d.vy/3100,.12,.34);d.ripple=.26;d.hit=clamp(d.vy/1150);
+     d.wobble=-d.vx*.005;d.vy*=-.49-.09*d.seed;d.vx*=.81;d.air=true;
+    }else if(d.vy>0)d.vy=0;
+   }
+   if(Math.abs(d.vx)>65)d.dir=Math.sign(d.vx);
+  }
+ }
+}
+
+function rushDraw(a){
+ const flock=a.ducks;
+ if(!flock||!flock.length)return;
+ // A pair of rasterized views is enough at this scale, while each duck still
+ // tilts, turns, stretches and casts its own shadow in world space.
+ if(!flock.sprites){
+  flock.sprites=[-1,1].map(side=>{
+   const img=document.createElement('canvas');img.width=img.height=232;
+   Duckling.draw(img.getContext('2d'),116,116,160,0,{turn:side*.82,bob:.2});
+   return img;
+  })
+ }
+ const row=flock.filter(d=>d.age>=0).sort((p,q)=>p.depth-q.depth);
+ for(const d of row){
+  const h=d.base-d.r-d.y,ground=d.x>=1110&&d.x<=1210?816:d.base;
+  if(h>190)continue;
+  c.save();c.globalAlpha=.28*clamp(1-h/190);
+  oval(d.x,ground-2,d.w*.44,8,'#673424');c.restore();
+  if(d.ripple>0){
+   const t=d.ripple/.26;c.save();c.globalAlpha=t*.82;
+   oval(d.x,ground-3,d.w*(1.08-.69*t),17-10*t,null,'#fffaad',3+t*3);
+   if(d.hit>.51)for(const s of [-1,1])star(d.x+s*d.w*(.97-.44*t),ground-7-43*sin(t*PI),10*t,'#fff8db');
+   c.restore()
+  }
+ }
+ for(const d of row){
+  const stretch=clamp(Math.abs(d.vy)/8000,0,.12);
+  const k=1+d.squash-stretch, w=d.w*232/160*clamp(.16+d.age*11);
+  local(d.x,d.y+d.r*(1-1/k),()=>{
+   c.scale(k,1/k);
+   c.drawImage(flock.sprites[d.dir>0?1:0],-w*.5,-w*.5,w,w);
+  },d.roll+d.vx*.00031)
+ }
+}
+
+// A box lives on the belt until the hand intersects it or the spring fires.
+// Only the player controls the winch. The counter and the prize belong to the guest.
+const trickRecord='prank-box:duel.7';
+let bestRun=0,topStreak=0,duelShots=[];
+try{[bestRun,topStreak]=JSON.parse(localStorage.getItem(trickRecord)||'[0,0]')}catch{}
+const challengers=[
+ {id:'pal',name:'搭子',want:'duck',line:'pal1',wind:.94,reach:1290},
+ {id:'ear',name:'鉴盒师',want:'star',line:'ear1',wind:.77,reach:1240},
+ {id:'mint',name:'小薄荷',want:'heart',line:'sun1',wind:.66,reach:1270},
+ {id:'boss',name:'店长',want:'duck',line:'boss1',wind:.63,reach:1200}
+];
+function duelStart(){
+ quiet();kill();stopMusic();album=false;paused=false;lastShot=null;resetKeys();unlock(true);
+ duelShots=[];
+ const run={score:0,high:0,hits:0,types:0,ducks:0,rounds:[],record:bestRun};
+ duelLoad(0,run);startMusic()
+}
+function duelLoad(ch,run){
+ quiet();resetKeys();
+ const guest=challengers[ch];
+ P={x:744,y:807,dir:1,ground:true,grip:false,vx:0,vy:0,run:0,thump:0,hide:false};
+ S={mode:'play',duel:true,ch,run,guest,time:0,st:0,phase:'offer',belt:0,hit:0,shock:0,openAge:-1,
+    x:1110,vx:595,lift:0,vy:0,angle:0,charge:0,held:0,breakAt:1.36,readyAt:.47,
+    swing:0,reach:guest.reach,wind:guest.wind,attempt:0,streak:0,pot:0,
+    wait:ch===0?1.19:ch===1?.98:.84,slip:0,flash:0,back:0,inflate:0,side:1,
+    recoil:0,face:0,message:'',msgT:0,num:0,fx:[],nextFx:0,ducks:[],tapCooldown:0,jumpBuffer:0,
+    foil:false,cash:0,bell:false,regrip:false};
+ if(ch===1||ch===3)S.feint=true;
+ sound('fxWhirr',.71);say(guest.line)
+}
+function duelChange(phase){
+ S.phase=phase;S.st=0
+}
+function duelBadge(text,points=0,seconds=.89){
+ S.message=text;S.msgT=seconds;S.msgMax=seconds;S.num=points
+}
+function duelSpeak(key,offset=0){
+ if(!speech&&key)say(key,offset)
+}
+function confetti(x,y,count=13,kind='gold'){
+ for(let i=0;i<count;i++){
+  const a=Math.random()*PI*2,s=236+Math.random()*480,life=.35+Math.random()*.42;
+  S.fx.push({x,y,vx:cos(a)*s,vy:sin(a)*s-211,life,max:life,r:7+Math.random()*13,i,kind})
+ }
+}
+function duelEnd(){
+ const r=S.run;
+ S.mode='result';S.st=0;S.regrip=false;P.grip=false;resetKeys();
+ bestRun=Math.max(r.score,bestRun);topStreak=Math.max(r.high,topStreak);
+ try{localStorage.setItem(trickRecord,JSON.stringify([bestRun,topStreak]))}catch{}
+ sound('fxStamp',.78)
+}
+function duelNext(){
+ const r=S.run;
+ r.rounds.push({id:S.guest.id,name:S.guest.name,streak:S.streak,outcome:S.outcome,points:S.cash,foil:S.foil,giant:!!S.giant});
+ if(S.ch===3||S.ch===2&&r.hits<2)duelEnd();
+ else duelLoad(S.ch+1,r)
+}
+function duelAvatar(dt,hook){
+ const d=Number(down('right'))-Number(down('left'));
+ const pull=S.phase==='send'&&S.outcome==='snap'?ease(S.st/.24)*(1-ease((S.st-.35)/.44)):0;
+ const inShop=S.phase==='open';
+ if(inShop&&!S.foil&&d)S.side=d;
+ const rest=d?clamp(P.x+d*110,290,922):inShop?(S.side<0?407:775):hook?514:746;
+ const target=mix(rest,953,pull);
+ const speed=d?675:hook?804:615;
+ P.vx+=clamp(clamp((target-P.x)*10,-speed,speed)-P.vx,-5600*dt,5600*dt);
+ P.x=clamp(P.x+dt*P.vx+pull*22*dt*60,290,951);
+ P.run=P.ground?clamp(Math.abs(P.vx)/530):0;P.grip=hook;P.dir=1;
+ if(pressed.has('jump')||S.phase==='open'&&pressed.has('grab'))S.jumpBuffer=.115;
+ if(S.jumpBuffer>0&&P.ground&&S.tapCooldown<=0){
+  P.vy=-785;P.ground=false;S.jumpBuffer=0;P.thump=.41;S.tapCooldown=.43;
+  S.hit=.63;S.hitX=P.x;jolt(4);sound('fxJump',.44);sound(P.x<560?'fxLeft':'fxRight',.83);
+  if(S.phase==='open'){
+   if(!S.foil&&S.openAge>=2.03&&S.openAge<3.91){
+    S.foil=true;S.giant=P.x<599;S.side=S.giant?-1:1;S.face=.84;sound('fxShake',.72);confetti(1577,510,13);
+    duelBadge(S.giant?'充气中…':'袋子动了！',0,.55);
+   }
+   if(S.giant&&S.pop){S.inflate=.56;S.face=1;confetti(1700,527,10);sound('fxBoing',.78);jolt(9)}
+   if(S.ducks.length){rushBounce(S);sound('fxBoing',.62);jolt(7)}
+  }else if(S.phase!=='send'&&S.phase!=='flight'&&S.lift<12){
+   S.vy=S.x<1310?710:970;sound('fxBoing',.55)
+  }
+ }
+ if(!P.ground){
+  P.vy+=2760*dt;P.y+=P.vy*dt;
+  if(P.y>=807){P.ground=true;P.y=807;P.vy=0;sound('fxLand',.45)}
+ }
+ P.thump=Math.max(0,P.thump-dt)
+}
+function driveBox(dt,hook){
+ const a=S;
+ const dest=hook?clamp(965+(P.x-560)*.45,896,1134):1454;
+ // A short tap has inertia. Letting go doesn't teleport the carton back into their hand.
+ const accel=hook?10100:6980;
+ const goal=clamp((dest-a.x)*9.5,hook?-1640:-1120,1160);
+ a.vx+=clamp(goal-a.vx,-accel*dt,accel*dt);
+ a.x+=a.vx*dt;
+ if(a.x<876||a.x>1490){a.x=clamp(a.x,876,1490);a.vx*=-.21}
+ a.angle=mix(a.angle,clamp(-a.vx*.000106,-.145,.16)-a.vy*.000078,dt*18);
+ a.belt+=a.vx*dt;
+ if(a.lift>0||a.vy){
+  a.vy-=3020*dt;a.lift+=a.vy*dt;
+  if(a.lift>104&&a.x<1310){a.lift=104;a.vy=-130;sound('fxKnock',.45)}
+  if(a.lift<0){a.lift=0;a.vy=0;sound('fxLand',.44)}
+ }
+}
+function windUp(){
+ const a=S;
+ a.wind=Math.max(.43,a.guest.wind-.066*a.streak+(a.attempt?Math.random()*.18-.09:0));
+ a.reach=a.guest.reach-Math.min(a.streak*36,100);
+ a.attempt++;a.swing=0;duelChange('wind');sound('fxTap',.55)
+}
+function gotAway(hop){
+ const a=S,r=a.run;
+ a.streak++;r.high=Math.max(r.high,a.streak);
+ const close=!hop&&a.reach-a.x<108;
+ const points=(100+50*(a.streak-1))+(close?100:hop?60:0);
+ a.pot+=points;
+ a.charge=0;a.held=0;a.back=0;a.bell=false;a.recoil=1;a.swing=1;
+ duelChange('miss');jolt(close?13:8);sound('fxWhoosh',.82);sound('fxFake',.83);
+ confetti(a.reach+129,690,close?20:10);
+ duelBadge(hop?'跳过指尖！':close?'差一丁点！':a.streak===1?'扑空！':a.streak+' 连骗！',points,.72);
+ const lines=[['pal3','pal4','pal12'],['ear6','ear4','ear3'],['mint1','sun4','mint2'],['boss2','boss4','boss3']];
+ duelSpeak(lines[a.ch][(a.streak-1)%3])
+}
+function sendBox(outcome){
+ const a=S,r=a.run;
+ a.outcome=outcome;a.from=a.x;a.fromY=a.lift;a.fromAngle=a.angle;P.grip=false;
+ a.fly=outcome==='fly';a.swing=0;a.charge=0;a.held=0;
+ a.power=clamp(.45+a.streak*.16);
+ if(a.fly){
+  const p=a.pot*(a.streak>=3?3:2);
+  a.cash+=p;r.score+=p;r.hits++;sound('fxLetGo',.9);sound('fxBoing',.82);
+  jolt(9);confetti(a.x,728,19);duelBadge(a.streak>=3?'超级弹射！':'弹射！',p,1.02)
+ }else if(outcome==='snap'){
+  sound('fxLetGo',.86);jolt(12);duelBadge('脱手撞墙！',0,1.13)
+ }else{
+  const consolation=Math.round(a.pot*.5);a.cash+=consolation;r.score+=consolation;
+  sound('fxGrab',.8);duelBadge(a.streak?'被抓住了，留一半':'他拿到了！',consolation,.82)
+ }
+ a.pot=0;duelChange('send')
+}
+function chase(dt,hook){
+ const a=S;
+ if(pressed.has('grab')){
+  sound('fxGrab',.78);sound('fxSlide',.8);a.hit=.57;a.hitX=P.x;
+  if(!hook){a.vx=-1250;a.slip=.136}
+ }
+ driveBox(dt,hook||a.slip>0);
+ if(a.phase==='miss'){
+  a.swing=1-ease((a.st-.12)/.48);
+  if(hook){
+   a.charge+=dt;
+   if(a.charge>=a.readyAt&&!a.bell){a.bell=true;sound('fxStamp',.75);confetti(923,582,9)}
+   if(a.charge>=a.breakAt)sendBox('snap')
+  }else if(a.charge>=a.readyAt){
+   sendBox('fly')
+  }else if(a.st>.21){
+   a.wait=a.ch===0?.44:.28;
+   a.feint=(a.ch===1&&a.streak%2===0)||(a.ch===3&&a.streak%2===1);
+   a.charge=0;a.swing=0;a.bell=false;duelChange('offer')
+  }
+  return
+ }
+ // A repeated tap cannot leave the parcel trapped just inside the hatch forever.
+ a.held=hook?a.held+dt:Math.max(0,a.held-dt*1.1);
+ a.back=a.x<1295?a.back+dt:Math.max(0,a.back-2*dt);
+ if(a.back>2.65){sendBox('snap');return}
+ if(a.held>(a.ch===0&&!a.streak?2.48:1.72)){sendBox('snap');return}
+ if(a.phase==='offer'){
+  if(a.st>a.wait&&(a.x>1295||a.ch===0&&!a.attempt)){
+   if(a.feint){duelChange('fake');a.feint=false;sound('fxShake',.66)}
+   else windUp()
+  }
+ }else if(a.phase==='fake'){
+  a.swing=.44*sin(PI*clamp(a.st/.65));if(a.st>=.73){
+   if(a.x<1260){a.wait=.18;a.swing=0;duelChange('offer')}
+   else windUp()
+  }
+ }else if(a.phase==='wind'){
+  const f=clamp(a.st/a.wind);a.swing=ease((f-.22)/.78);
+  if(f>=1){
+   const hop=a.lift>103&&a.ch!==3;
+   if(a.x<a.reach||hop)gotAway(hop&&a.x>=a.reach);
+   else sendBox('caught')
+  }
+ }
+}
+function dispatchBox(){
+ const a=S,t=a.st,u=ease(t/(a.fly?.235:.38));
+ a.x=mix(a.from,1490,u);a.lift=a.fromY*(1-u)+sin(u*PI)*(a.fly?111:42);a.angle=a.fromAngle*(1-u)-.18*sin(u*PI);
+ if(!a.collided&&t>=(a.fly?.209:.28)){
+  a.collided=true;
+  if(a.fly){
+   sound('fxTumble',.91);jolt(19);a.flash=.09;confetti(1631,528,32,'color');
+   duelSpeak(['pal6','ear4','sun4','boss4'][a.ch])
+  }else if(a.outcome==='snap'){
+   confetti(1005,657,17);jolt(15);sound('fxTumble',.87);a.recoil=1
+  }
+ }
+ if(t>(a.fly?1.36:a.outcome==='snap'?1.07:.54)){
+  duelChange('open');a.openAge=0;a.nextFx=0;a.shock=0
+ }
+}
+function duelReveal(dt){
+ const a=S;
+ a.openAge+=dt*(a.openAge<2?1.61:a.openAge<3.95?1.26:1.38);
+ const t=a.openAge;
+ while(a.nextFx<packSounds.length&&t>=packSounds[a.nextFx][0]){
+  const [,k,v]=packSounds[a.nextFx++];sound(k,v)
+ }
+ if(t>1.83&&!a.asked){
+  a.asked=true;
+  if(a.ch===2)duelSpeak('mint2');
+  if(a.ch===1)duelSpeak(a.fly?'ear3':'ear2')
+ }
+ if(t>=3.96&&!a.pop){
+  a.pop=true;
+  const combo=a.foil&&a.run.types!==3&&(a.run.types|(a.giant?1:2))===3;
+  if(a.foil)a.run.types|=a.giant?1:2;
+  if(a.giant){
+   const points=(a.fly?350:150)+(combo?500:0);
+   a.run.score+=points;a.cash+=points;
+   a.face=1;jolt(14);sound('fxBoing',.8);confetti(1621,438,33,'color');
+   duelBadge(combo?'两招齐了！':'吹过头啦！',points,1.1)
+  }else if(a.foil||a.fly){
+   const n=(a.foil?5:0)+(a.fly?3+Math.min(4,a.streak):0);
+   const score=(a.foil?(a.fly?350:150):0)+(combo?500:0);
+   a.run.score+=score;a.cash+=score;a.run.ducks+=n;
+   rushBurst(a,1580,565,n);confetti(1602,456,32,'color');a.face=1;jolt(12);sound('fxBoing',.74);
+   duelBadge(combo?'两招齐了！':a.fly&&a.foil?'鸭群大暴走！':'怎么还有鸭！',score,1.18)
+  }else confetti(1570,518,13,'color');
+  if(a.ch===0)duelSpeak('palWin',1.54);
+  if(a.ch===2){sound('fxPhoto',.84);a.flash=.13}
+ }
+ if(t>=5.92&&!a.gift){a.gift=true;if(a.ch===3&&a.fly)duelSpeak('boss3')}
+ if(t>=6.24&&(!speech||speech.left<.035))duelNext()
+}
+function duelTick(dt){
+ const a=S;
+ for(const key of ['msgT','flash','hit','face','slip','recoil','inflate','tapCooldown','jumpBuffer'])a[key]=Math.max(0,a[key]-dt);
+ a.shock*=Math.exp(-11*dt);
+ for(const p of a.fx){p.life-=dt;p.vy+=1350*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
+ if(a.fx.length)a.fx=a.fx.filter(p=>p.life>0);
+ if(a.ducks.length)rushTick(a,dt);
+ const active=a.phase!=='open'&&a.phase!=='send';
+ const hook=active&&down('grab');
+ duelAvatar(dt,hook);
+ if(active)chase(dt,hook);
+ else if(a.phase==='send')dispatchBox();
+ else duelReveal(dt)
+}
+
+// Aiming lives on the counter. The customer winds up and reaches for the hatched area.
+function duelRope(a){
+ if(a.phase==='open'||a.phase==='send')return;
+ const taut=P.grip||a.slip>0,fromX=P.x+110,fromY=P.y-(taut?115:54);
+ const x=a.x-114,y=735-a.lift,e=x-fromX;
+ if(e<6)return;
+ const ready=a.bell,hot=a.charge>1.09||a.held>1.3;
+ const points=Array.from({length:61},(_,i)=>{
+  let u=i/60,h=sin(PI*u);
+  return [fromX+u*e,fromY+(y-fromY)*u+h*((taut?2:52)+sin(26*PI*u)*Math.min(14,e/15)+sin(clockTime*16+9*u)*4)]
+ });
+ path(points,null,'#1d3048',17,false);
+ path(points,null,hot?'#ff5454':ready?'#fff984':'#ffbd22',10,false);
+ path(points,null,'#ffffdd',2.4,false);
+ oval(x,y,21,21,'#ff6638','#fff6ce',5);
+ oval(x,y,9,9,'#974320')
+}
+function duelHero(a){
+ const snapped=a.outcome==='snap'&&a.phase==='send',pull=P.grip;
+ const bump=snapped?sin(PI*clamp((a.st-.16)/.69)):0;
+ const hx=P.x+118,hy=P.y-(pull?123:61);
+ actor('me',P.x,P.y-28*bump,278,{face:1,run:P.run,hand:a.phase==='open'||a.phase==='send'?null:[hx,hy],both:pull,
+  jump:!P.ground,lean:pull?-.27:snapped?.48*bump:P.vx*.00017,
+  emote:snapped?'wince':pull?'hope':a.fly?'delight':'look',
+  mood:snapped?'wow':a.streak&&!pull?'wink':pull?'effort':'happy',gazeX:1,gazeY:-.17});
+ if(bump>.15){for(let i=0;i<3;i++)star(P.x+94*sin(clockTime*8+i*2),P.y-346+21*cos(clockTime*8+i*2),22,gold,5)}
+ if(P.thump>.05){popMarks(P.x+106,P.y-215);bold('咚',P.x-28,P.y-330,52,gold,152,ink,7)}
+ if(a.time<1.08&&a.ch===0&&hinted)arrow(P.x,P.y-360,'你')
+}
+function duelBox(x,y,angle,flight=0){
+ oval(x,814,125,15,'#4e391c44');
+ if(flight)for(let j=0;j<5;j++){
+  const u=sin(j*17.5+clockTime*4);
+  rounded(x-210-(1+u)*81,y-29-j*41,130+83*u,7+4*(j%2),5,'#fff6a6')
+ }
+ local(x,y,()=>Packet.draw(c,0,0,268,{glow:flight}),angle)
+}
+function wantBubble(a,x,y,q){
+ if(q<=.01)return;
+ local(x,y,()=>{
+  oval(73,99,10,10,'#fff');oval(43,75,17,17,'#fff');
+  oval(0,0,110,85,'#fff','#ffbe37',8);
+  if(a.guest.want==='duck')BoxDraw.duck(c,-6,0,117);
+  else if(a.guest.want==='star'){star(0,0,60,'#ff990d',5);star(-3,-6,54,'#ffde49',5)}
+  else {bold('♥',0,6,112,'#ff5781',124,'#ca3255',3)}
+  star(-80,-52,20,gold)
+ },-.086,q)
+}
+function duelOpponent(a){
+ const id=a.guest.id;
+ if(a.ch===2){
+  const sx=2188+379*(1-ease(a.time/.5));
+  actor('sun',sx,836,285,{face:-1,pose:'point',mood:a.fly?'wow':'happy',emote:'look'});
+  local(sx-84,704,()=>{
+   rounded(-53,-39,110,77,17,'#26385a','#fff',5);
+   oval(-15,-1,28,28,'#47527c','#93c5e8',4);oval(-15,-1,18,18,'#19203e');
+   oval(31,-22,8,8,'#ff4a41')
+  },-.12)
+ }
+ if(a.phase==='open'){
+  customerAtCounter(id,1490,823,a.openAge,{arrive:1,grip:1,reach:1,startle:a.face*.95,prize:a.guest.want,giant:a.giant,bounce:a.inflate,shake:a.foil?.12*a.face*sin(clockTime*37):0});
+  if(a.openAge>1.99&&a.openAge<3.9&&!a.foil){
+   const r=104+sin(clockTime*16)*8;oval(1655,485+121*ease((a.openAge-3.14)/.45),r,r*1.13,null,'#fff9ba',6);
+   popMarks(1588,367)
+  }
+  if(a.ch===2&&a.openAge<4){
+   rounded(1339,268,158,51,20,'#222b4bd1');oval(1367,293,10,10,'#ff5147');label('录像中',1433,294,30);
+   for(let x of [1296,2200])for(let y of [241,813])
+    path([[x+(x<1600?48:-48),y],[x,y],[x,y+(y<500?48:-48)]],null,'white',6,false)
+  }
+  return
+ }
+ const sending=a.phase==='send',flight=sending&&a.fly,grab=sending&&a.outcome==='caught';
+ const chase=a.swing||0,t=a.st,hit=flight?clamp((t-.21)/1.13):0;
+ const whiff=a.phase==='miss'?sin(PI*clamp(t/.59)):0;
+ const tumble=sin(PI*hit);
+ const angry=a.streak>=2;
+ const lungeX=a.reach+370,base=1910-(a.ch===2?59:0)+Math.max(0,1-ease(a.time/.48))*303;
+ let x=mix(base,lungeX,chase)-44*whiff;
+ let y=838-43*whiff+5*sin(clockTime*5)-18*chase;
+ let roll=0;
+ if(sending){
+  const arrival=ease(t/.4);
+  x=mix(grab?lungeX:base,1909,arrival);y=841;
+  if(flight){
+   x+=tumble*(a.ch===2?59:137)*a.power;
+   y-=Math.abs(sin(1.6*PI*hit))*tumble*231*a.power;
+   roll=PI*2*ease(hit);
+  }
+ }
+ const hx=mix(x-177,a.reach+117,chase),hy=654+31*chase-42*whiff;
+ const mood=whiff>.1?'wow':angry?'effort':'happy';
+ const opt={face:-1,hand:[hx,hy],both:chase>.65||a.ch===3,lean:-.07-.34*chase-.22*whiff,
+  pose:'stand',emote:whiff>.1?'wince':a.phase==='fake'?'suspicious':chase>.6?'hope':'look',mood,
+  gazeX:-1,gazeY:a.lift>55?-.67:.51,run:a.time<.45?1:clamp(chase*1.55)};
+ if(!sending){
+  if(a.phase==='wind'){
+   const q=clamp(t/a.wind);
+   const left=a.reach+110;
+   rounded(left-16,776,1709-left,22,10,'#d9482590');
+   for(let i=0;i<4;i++)path([[left+i*42,794],[left+i*42+15,779]],null,'#fff5d0',6,false);
+   local(left,695,()=>{c.setLineDash([9,13]);path([[0,-109],[0,71]],null,'#ffe242',6,false);c.setLineDash([])});
+   if(q>.48)for(let i=0;i<3;i++)rounded(x+181,y-154-61*i,73+36*i,9,5,'#fff6c6');
+  }
+  actor(id,x,y,448,opt);
+  duelBox(a.x,816-a.lift,a.angle);
+  if(a.phase==='wind'){
+   const r=41*(1+.08*sin(clockTime*14));
+   local(x,326,()=>{
+    oval(0,0,r+13,r+13,'#ff5539','#fff4bc',7);
+    bold('!',0,-2,80,'#fff',78,'#df3e19',3);
+    c.beginPath();c.arc(0,0,r+23,-PI/2,-PI/2+2*PI*clamp(t/a.wind));c.lineWidth=9;c.strokeStyle='#ffe34b';c.stroke()
+   },-.09)
+  }else if(a.phase==='fake'){
+   local(x-64,321,()=>bold('？',0,0,107,gold,100,ink,11),.2)
+  }else if(a.phase==='miss'){
+   if(t<.59)popMarks(x-153,412);
+   for(let i=0;i<3;i++){
+    const u=i*34;
+    oval(x+186+u*(.26+t),y-337+u+49*t,9,19,'#6cedff','#fff',3)
+   }
+  }else if(!a.streak)wantBubble(a,x-188,292,clamp(ease(a.time/.24)));
+  return
+ }
+ if(flight&&t>.21){
+  for(let i=0;i<3;i++)star(x+202*sin(roll+i*2),y-263+187*cos(roll+i*2),19+9*tumble,'#fff49c');
+  local(x,y-235,()=>{
+   actor(id,0,235,449,{face:-1,both:true,hand:[-190,109],mood:'wow',emote:'wince',jump:true});
+   if(hit<=.82)Packet.draw(c,-182,183,255,{glow:true})
+  },roll);
+  if(hit>.82){
+   const h=ease((hit-.82)/.18),r=2*PI*ease(.82);
+   const bx=x+(-182*cos(r)-183*sin(r)),by=y-235-182*sin(r)+183*cos(r);
+   local(mix(bx,1490,h),mix(by,823,h)-116*sin(PI*h),()=>Packet.draw(c,0,0,255+33*h),(r-2*PI)*(1-h))
+  }
+ }else{
+  actor(id,x,y,449,{...opt,hand:[Math.max(x-304,a.x+110),639],both:true,lean:grab?-.14:.08});
+  duelBox(a.x,816-a.lift,a.angle,flight)
+ }
+}
+function duelWorld(a){
+ const push=a.phase==='open'?ease(a.st/.55):a.phase==='send'&&a.fly?.13:0;
+ const z=Math.min(1.028+.09*push,W/(2280-96*push));
+ const dx=W*.5-(1169+70*push)*z+a.shock*sin(a.time*77),dy=515-(507+15*push)*z+a.shock*cos(a.time*65);
+ c.fillStyle='#16364a';c.fillRect(0,0,W,H);
+ c.save();c.translate(dx,dy);c.scale(z,z);
+ storeFloor();machineBack();
+ if(a.phase==='open'&&a.openAge<3.91){
+  for(const [left,x] of [[true,409],[false,782]]){
+   const lit=(a.foil?a.giant:P.x<599)===left;
+   const tint=left?'#77f4ff':'#ffe858';
+   rounded(x-145,785,290,21,11,lit?tint:'#205571','#0d344e',3);
+   rounded(x-139,804,278,46,15,lit?tint:'#112944');
+   label(left?'充气':'放鸭',x,827,34,lit?ink:'#ddd',950,'center',202);
+   if(lit&&a.openAge<3.9)star(x-93,827,16,left?'#0787bf':'#ef820d',5)
+  }
+ }
+ // The belt spring runs through the opening, behind the carton and the player's mitt.
+ duelRope(a);duelHero(a);duelOpponent(a);partition(1);
+ rushDraw(a);
+ // Capture the actual canvas before captions, score and flash. One souvenir per visitor.
+ const roll=a.fly&&a.phase==='send'&&a.st>.78;
+ const surprise=a.phase==='open'&&a.openAge>4.65;
+ if(!duelShots[a.ch]&&(roll&&a.ch%2===0||surprise)){
+  const img=document.createElement('canvas');img.width=460;img.height=316;
+  const l=roll?1454:1355,t=roll?129:136;
+  img.getContext('2d').drawImage(cv,(dx+l*z)*cv.width/W,(dy+t*z)*cv.height/H,885*z*cv.width/W,608*z*cv.height/H,0,0,img.width,img.height);
+  duelShots[a.ch]=img
+ }
+ for(const p of a.fx){
+  c.save();c.globalAlpha=clamp(p.life*5);
+  const col=p.kind==='color'?['#ff6177','#a7fbff','#fff093','#fff','#67fda9'][p.i%5]:p.i%2?'#ffde45':'#fff9c4';
+  local(p.x,p.y,()=>{if(p.i%3===1)star(0,0,p.r,col);else rounded(-p.r/2,-5,p.r*1.26,10,3,col)},p.life*13);
+  c.restore()
+ }
+ c.restore();
+ if(a.flash>0){c.fillStyle='rgba(255,252,205,'+a.flash*3.1+')';c.fillRect(0,0,W,H)}
+}
+function duelHint(a){
+ if(a.regrip)return '按住拽回，接着玩';
+ if(a.phase==='open'){
+  if(a.giant&&a.pop)return '再敲一下！';
+  if(a.ducks.length)return '再敲一下，鸭子还会蹦！';
+  if(a.foil)return '躲远点，要炸了！';
+  if(a.openAge>=3.91)return '';
+  return a.openAge<2.03?'往左充气，往右放鸭':P.x<599?'跳敲！把奖品吹大':'跳敲！放出小鸭'
+ }
+ if(a.phase==='send')return a.fly?'':a.outcome==='snap'?'下次提前松手':'银袋还有机会！';
+ if(a.phase==='miss'){
+  if(a.bell)return a.charge>1.06?'快松！要脱手了':'松手！弹飞他';
+  return '快松再骗，蓄满弹飞'
+ }
+ if((a.held>1.32||a.back>1.77)&&!(a.ch===0&&a.attempt<=1&&!a.streak))return '快松手，绳子绷紧了！';
+ if(a.phase==='fake')return '假动作，等叹号';
+ if(a.phase==='wind')return P.grip?'抓稳了！':touch?'按住屏幕，拽回来！':'按住 J 拽回来！';
+ if(P.grip)return a.ch===0&&!a.attempt?'抓稳，别松！':'松手放饵，等他伸手';
+ if(a.streak)return '再骗一次？';
+ return a.ch===3?'店长双手抓，别跳！':'他伸手时，把盒子拽回来'
+}
+function duelGauge(a){
+ const power=a.phase==='miss',v=power?a.charge/a.breakAt:a.held/(a.ch===0&&!a.streak?2.48:1.72);
+ if(!P.grip||!power&&(v<.39||a.ch===0&&a.attempt<=1&&!a.streak))return;
+ const w=Math.min(608,W*.37),x=W/2-w/2,top=T+118;
+ const split=power?a.readyAt/a.breakAt:.83;
+ rounded(x-10,top-9,w+20,56,25,'#0c2845','#fff8d2',4);
+ rounded(x,top,w,38,15,'#366480');
+ rounded(x+w*split,top,w*(1-split),38,13,power?'#96742c':'#85362e');
+ if(v>0)rounded(x,top,clamp(v)*w,38,13,v>.81?'#ff6145':a.bell?'#ffe02d':'#4ae4ed');
+ rounded(x+w*split-3,top-3,6,44,3,'#fff');
+ path([[x+w,top-2],[x+w+16,top+19],[x+w,top+41]],'#ff6347');
+ label(power?a.bell?'弹射区':'蓄力中':'绳子快断了',x+w/2,top+19,30,'#fff',900,'center',290,ink,5)
+}
+function duelControls(a){
+ const y=B-89;
+ const open=a.phase==='open';
+ for(const [id,x,d] of [['left',L+92,-1],['right',L+278,1]]){
+  const held=down(id);
+  local(x,y,()=>{
+   oval(0,4,77,77,held?'#349edfdd':'#1130539c','#ffffffe8',5);
+   path([[-d*15,-23],[d*13,4],[-d*15,31]],null,'#fff',16,false)
+  });
+  if(!touch)label(d>0?'D':'A',x,y+54,23);
+  target(id,x,y,171,184)
+ }
+ const ready=a.bell&&a.phase==='miss',active=ready||a.phase==='wind'||open&&a.openAge>=2.03&&a.openAge<3.91;
+ const main=R-157;
+ if(!open){
+  const xx=R-426;
+  oval(xx,y,81,81,'#123247b8','#fff',5);
+  local(xx,y-15,jumpIcon,0,.89);bold('跳敲',xx,y+44,29,'#fff',134,ink,4);
+  target('jump',xx,y,183,195);
+  if(!touch)bold('空格',xx,y-111,27,'white',138,ink,5)
+ }
+ if(active)rounded(main-164,y-82,328,172,78,null,'#fff58b',7+4*sin(clockTime*17));
+ const txt=open?(a.ducks.length||a.giant&&a.pop?'再弹！':'跳敲！'):ready?'松手！':P.grip?'拽住了':'拽回';
+ cta(open?'jump':'grab',main,y,289,132,txt,active||!P.grip);
+ if(!touch)bold(open?'空格 / J':'J',main,y-111,31,'#fff',157,ink,5);
+ sub(W/2-39,B-103,Math.max(411,R-L-1000),false)
+}
+function duelView(){
+ const a=S,r=a.run;
+ duelWorld(a);
+ const w=Math.min(480,W*.263),mx=L+w/2;
+ slant(mx,T+54,w,87,'#122841ea',25,-.11,'#fff8',3);
+ bold(String(r.score),mx-w*.25,T+54,52,'#ffe445',w*.41,night,6);
+ label(a.ch===3?'店长加赛':a.guest.name+'  '+(a.ch+1)+'/3',mx+w*.212,T+54,35,'white',900,'center',w*.49);
+ if(a.pot){
+  slant(mx,T+143,w*.91,66,'#ca491a',19,-.12,'#ffdf6a',4);
+  bold(a.streak+' 连骗   待收 '+a.pot+' 分',mx,T+143,35,'#fff8a6',w*.82,'#923310',4)
+ }
+ roundTool('pause',R-57,T+54,44);roundTool('mute',R-171,T+54,44);
+ if(!muted&&!effectsOn)badge(R-140,T+153,'音效已关',212);
+ const hint=duelHint(a),space=W-2*(L+w)-36;
+ if(hint&&(hinted||a.regrip||a.phase==='wind'||a.phase==='miss'||a.held>1.2)){
+  const hw=Math.min(Math.max(325,space),hint.length*43+95);
+  const hot=a.bell&&a.phase==='miss'||a.phase==='wind'&&!P.grip;
+  rounded(W/2-hw/2,T+13,hw,81,40,hot?'#ffdf38':'#102642e8',hot?'#fffcdf':'#ffffff80',4);
+  label(hint,W/2,T+53,41,hot?'#452613':'#fff',900,'center',hw-38)
+ }
+ duelGauge(a);
+ if(a.msgT>0){
+  const k=(a.msgMax-a.msgT)/a.msgMax;
+  local(W*.64,Math.max(236,T+200)-21*k,()=>{
+   c.globalAlpha=clamp((1-k)*5);
+   bold(a.message+(a.num?'  +'+a.num:''),0,0,61,'#fff36a',Math.min(W*.38,663),'#882919',12)
+  },-.08,.84+.16*ease(k/.13)+.17*sin(PI*clamp(k/.35)))
+ }
+ duelControls(a)
+}
+function duelReport(){
+ const r=S.run,m=W/2;
+ shopBackdrop();const title=r.rounds[3]?.outcome==='fly'?'店长也飞了！':r.hits>=2?'惊动店长了！':r.hits?'成功整到啦！':r.score?'一盒装不下了！':'被他们抢走了！';
+ sheet(title,Math.min(1426,W-76),955);
+ const w=Math.min(1240,W-153);
+ bold(String(r.score)+' 分',m,285,102,'#ffda27',w*.68,'#9d420d',9);
+ label('最高分 '+bestRun+'       最长连骗 '+r.high+' 次       蹦出 '+r.ducks+' 只鸭',m,389,36,ink,830,'center',w*.95);
+ const n=r.rounds.length;
+ r.rounds.forEach((a,i)=>{
+  const cw=w/n,x=m+cw*(i-(n-1)/2);
+  rounded(x-cw*.46,438,cw*.92,280,30,a.outcome==='fly'?'#ffeda5':'#cceaff',a.outcome==='fly'?'#ffcc38':'#82ccf3',5);
+  if(duelShots[i]){
+   c.save();rounded(x-cw*.43,447,cw*.86,164,20,'#fff');c.clip();
+   const shot=duelShots[i],z=Math.max(164/316,cw*.86/460);
+   c.drawImage(shot,x-230*z,529-158*z,460*z,316*z);c.restore()
+  }else actor(a.id,x,612,155,{mood:a.outcome==='fly'?'wow':'happy',face:i>1?-1:1,pose:'stand'});
+  label(a.name+'  '+(a.outcome==='fly'?'弹飞':a.outcome==='snap'?'脱手':'接住'),x,641,34,ink,900,'center',cw*.85);
+  label('+'+a.points,x,685,37,'#b55311',950,'center',cw*.78)
+ });
+ const hint=r.hits<2?'弹飞两位顾客，就轮到店长亲自来拿。':r.types!==3?'试试左右两种机关，同一局都用过再加 500 分。':r.score>r.record?'刷新纪录！下次敢再多骗一次吗？':'先松手再骗一次，连骗三次弹射得三倍分。';
+ label(hint,m,783,38,ink,850,'center',w);
+ cta('home',m-w*.215,905,w*.32,101,'回到店门',false);cta('duel',m+w*.19,903,w*.41,119,'再整一局')
+}
+
+document.title='捣蛋盲盒机 · V7 · 差点就拿到';
 function command(k){
  if(k==='effects'){toggleEffects();return}
  if(k==='fxroom'||k.startsWith('demoFx')){
@@ -6918,8 +7622,9 @@ function command(k){
  if(k==='home'){album=false;home();return}
  if(paused)resume();
  album=false;
- if(k==='start')start()
- if(k==='retry')retry();
+ if(k==='duel'||k==='start'&&(S.mode==='title'||S.duel)){duelStart();return}
+ if(k==='story'||k==='start'){start();return}
+ if(k==='retry'){if(S.duel)duelStart();else retry()}
  if(k==='last')loadChapter(3,S.stamps||collected,0);
  if(k==='pass')nextGuest();
  if(k.startsWith('watch')){loadChapter(3,collected);outcome(+k[5])}
@@ -6931,7 +7636,9 @@ function pick(e){
 const actionKeys=['jump','grab','left','right'];
 cv.addEventListener('pointerdown',e=>{
  if(portrait||e.button!==0)return;
- e.preventDefault();if(!S.regrip)unlock();let k=pick(e);if(!k)return;
+ e.preventDefault();if(!S.regrip)unlock();let k=pick(e);
+ if(!k&&S.duel&&running()&&!paused&&!album&&e.clientY>cv.clientHeight*.17)k='grab';
+ if(!k)return;
 
  if(!actionKeys.includes(k)&&!k.startsWith('demoFx')&&!['mute','effects','close','listen','music'].includes(k))sound('fxTap',.5);
  if(actionKeys.includes(k)){cv.setPointerCapture(e.pointerId);put(e.pointerId,k)}
@@ -6982,6 +7689,7 @@ function paint(dt){
  if(effectsRoom){soundShelf();return}
  if(booth){voiceRoom();return}
  if(S.mode==='title')coverScreen();
+ else if(S.duel){if(S.mode==='result')duelReport();else duelView()}
  else{
   if(S.mode==='result'){
    setDpr();let w=Math.max(W,1920);c.save();c.translate(W/2-1200,0);c.scale(Math.max(1,w/2400),1);
