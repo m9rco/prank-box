@@ -5274,6 +5274,7 @@ const decoded=Object.entries({"cabinet.webp":"data:image/webp;base64,UklGRp5RBAB
         clamp((y-o.hand[1])/unit,.625,1.241)]:null;
      r=cache[id]||(cache[id]=build(id));
      r.root.visible=true;
+     r.root.rotation.y=o.turn||0;
      pose(r,o.t||0,o,dest);
      const sides=id==='me'?2.15:1.695;
      let left=min(-sides,dest?dest[0]-.545:0),right=max(sides,dest?dest[0]+.545:0);
@@ -5396,7 +5397,7 @@ function toggleAudio(){
 }
 function suspend(){
  if(paused||!running())return;
- S.regrip=P.grip;paused=true;resetKeys();
+ if(S.gold)S.drag=null;S.regrip=P.grip;paused=true;resetKeys();
  if(ctxAudio&&typeof ctxAudio.startRendering!=='function')ctxAudio.suspend().then(()=>{if(!paused)unlock(true)}).catch(()=>{})
 }
 function resume(){paused=false;resetKeys();if(!S.regrip)unlock(true);startMusic()}
@@ -5699,6 +5700,7 @@ function step(dt){
  clockTime+=dt;S.time+=dt;S.st+=dt;S.dt=dt;
  if(speech){speech.time+=dt;speech.left-=dt;if(speech.left<=0)speech=null}
  if(!running())return;
+ if(S.gold){lampTick(dt);return}
  if(S.duel){duelTick(dt);return}
  for(const k of ['msgT','bannerT','peek','stun','flinch','hit','reverse','flash','shutter','knockT'])
   if(S[k]>0)S[k]=Math.max(0,S[k]-dt);
@@ -7589,8 +7591,900 @@ function duelReport(){
  cta('home',m-w*.215,905,w*.32,101,'回到店门',false);cta('duel',m+w*.19,903,w*.41,119,'再整一局')
 }
 
-document.title='捣蛋盲盒机 · V7 · 差点就拿到';
+// Base pivot for the beacon, centre pivots for the two hand-held props.
+function goldBeacon(x,y,on,t=0) {
+  const lit=clamp(on);
+  local(x,y,()=>{
+    const ink='#392747', alpha=c.globalAlpha;
+    if(lit>0) {
+      const r=172+6*sin(6*t);
+      c.globalAlpha=alpha*lit;
+      oval(0,-83,r,r,Packet.radial(0,-83,r,'#fff7b5','#ffbf38aa','#ffab1500'));
+      for(let i=0;i<7;i++){
+        const a=(i-3)*.45, d=111+6*sin(7*t+i*3);
+        local(d*sin(a),-78-d*cos(a),()=>{
+          rounded(-4,-12,8,24,4,'#fff6a0');
+        },a);
+      }
+      c.globalAlpha=alpha;
+    }
+    // The cold bulb is smoked amber. Light fills it from the filament outwards.
+    oval(0,-78,76,76,gradient(-154,149,'#ffdf80','#cd702a','#893744'),ink,6);
+    oval(0,-77,67,67,Packet.radial(-8,-98,93,'#f5ad46','#b85c2a','#7e3235'));
+    if(lit>0){
+      c.globalAlpha=lit*alpha;
+      oval(0,-78,73,73,Packet.radial(-6,-81,76,'#ffffff','#fff379','#ffb422','#ff8515'));
+      c.globalAlpha=alpha;
+    }
+    const points=[];
+    for(let i=0;i<10;i++){
+      const a=i*PI/5, r=i%2?24:48;
+      points.push([sin(a)*r,-84-cos(a)*r]);
+    }
+    c.lineJoin='round';
+    path(points,'#e3832d','#923f21',6);
+    for(let i=0;i<10;i++)
+      path([[0,-84],points[i],points[(i+1)%10]],i%2?'#ffaf27':'#ffe687');
+    if(lit>0) {
+      c.globalAlpha=lit*alpha;
+      path(points,'#ffffdb','#fff787',4);
+      c.globalAlpha=alpha;
+    }
+    c.lineCap='round';
+    c.beginPath(); c.arc(0,-78,62,3.56,4.3); c.strokeStyle='#ffffe6d9'; c.lineWidth=9; c.stroke();
+    oval(-10,-141,5,4,'#ffffe5');
+    rounded(-86,-41,172,33,15,gradient(-41,33,'#9f96ba','#565177','#383558'),ink,6);
+    rounded(-100,-26,200,25,11,gradient(-26,25,'#ffed93','#ffad22','#dc6824'),ink,5);
+    rounded(-81,-22,162,5,3,'#fff4b6');
+    for(const dx of [-83,83]) oval(dx,-13,6,6,'#4a3759');
+    if(lit>0){
+      c.globalAlpha=lit*alpha;
+      for(let i=0;i<5;i++){
+        const p=(t*1.26+i*.38)%1;
+        star((i%2?1:-1)*(76+12*i+6*sin(p*6)),-48-p*107,11*sin(p*PI),'#fffbc1');
+      }
+      c.globalAlpha=alpha;
+    }
+  });
+}
+
+function goldPhone(x,y,scale,angle,recording,seen,t=0) {
+  local(x,y,()=>{
+    const ink='#37253f', lit=clamp(seen);
+    rounded(-100,-54,200,109,23,gradient(-54,109,'#ffdf57','#ff9823','#db561c'),ink,6);
+    rounded(-94,-49,188,92,18,'#ffb62b');
+    rounded(-90,-43,157,86,14,'#252441',ink,4);
+    rounded(-83,-36,143,72,9,gradient(-36,72,'#213051','#417695'));
+    // The viewfinder has a simpler, bolder shape than the full-size lamp.
+    rounded(-60,9,98,27,8,'#738bad');
+    rounded(-48,18,74,18,5,'#18253d');
+    oval(-11,-6,24,24,'#895346','#211f39',4);
+    c.save();
+    c.globalAlpha*=lit;
+    oval(-11,-6,40,40,Packet.radial(-11,-6,40,'#fffbd0','#ffd22a','#ffb90000'));
+    oval(-11,-6,23,23,'#ffcc28');
+    c.restore();
+    star(-11,-5,19,lit>.5?'#fffde1':'#dc9051',5);
+    rounded(-42,10,62,9,4,lit>.5?'#ffea78':'#b5784a',ink,3);
+    if(recording){
+      c.lineJoin='round'; c.lineCap='round';
+      for(const u of [-1,1]) for(const v of [-1,1]){
+        const a=-11+u*63, b=v*28;
+        path([[a-u*14,b],[a,b],[a,b-v*12]],null,'#fff',4,false);
+      }
+      oval(-57,-14,8+sin(t*8),8+sin(t*8),'#ff2447','#fff',3);
+    }
+    // Duck grip on the short edge leaves the viewfinder unobstructed.
+    for(const dy of [-13,13]) oval(79,dy,4,5,ink);
+    oval(90,0,10,13,'#fc6223','#9e401e',3);
+    rounded(85,-7,4,14,2,'#ffb745');
+    rounded(-62,-50,51,4,2,'#fff795');
+  },angle,scale);
+}
+
+function goldCollection(x,y,scale,complete,t=0) {
+  local(x,y,()=>{
+    const ink='#39294d';
+    rounded(-180,-95,360,204,19,'#ae4160',ink,5);
+    rounded(-174,-97,348,197,15,'#ffc374','#893953',4);
+    rounded(-171,-98,342,190,13,gradient(-98,190,'#fff9e4','#fff2c6'),'#bd6635',3);
+    rounded(-164,-90,328,36,10,'#5bcad5');
+    for(const dx of [-138,-85,-32,21]){
+      oval(dx,-81,9,8,ink);
+      rounded(dx-6,-109,12,32,6,'#fff6d9',ink,3);
+    }
+    rounded(60,-99,104,47,12,'#de465b',ink,3);
+    label(complete?'6/6':'5/6',112,-76,39,'#fff',900,'center',95);
+    const colors=['#ffc324','#f8768b','#51cbe0','#9a8aff','#ffa080','#ffd43d'];
+    for(let i=0;i<6;i++){
+      const px=(i%3-1)*106, py=i<3?-16:53;
+      local(px,py,()=>{
+        const missing=i===5&&!complete, col=colors[i];
+        rounded(-48,-30,96,61,10,missing?'#dfd3be':'#fffefa',missing?'#af9078':'#e4bc86',3);
+        if(missing){
+          c.save();
+          c.setLineDash([7,5]); c.lineJoin='round';
+          c.beginPath(); c.moveTo(-21,0);
+          c.quadraticCurveTo(-25,-23,-7,-23);
+          c.quadraticCurveTo(8,-22,7,-5);
+          c.quadraticCurveTo(17,-3,23,-9);
+          c.bezierCurveTo(29,8,18,23,0,21);
+          c.quadraticCurveTo(-21,22,-21,6);
+          c.lineTo(-29,1); c.closePath();
+          c.fillStyle='#baa68d'; c.fill(); c.strokeStyle='#795b58'; c.lineWidth=3; c.stroke();
+          c.restore();
+          label('?',0,1,32,'#fff',900);
+          return;
+        }
+        local(0,0,()=>{
+          if(i===5){
+            BoxDraw.duck(c,0,0,59);
+            star(31,-14,9+2*sin(t*7),'#ffc000');
+            return;
+          }
+          if(i===0){
+            star(0,0,30,ink,5); star(0,0,25,col,5);
+          }else if(i===1){
+            c.beginPath(); c.moveTo(0,23);
+            c.bezierCurveTo(-55,-6,-15,-36,0,-14);
+            c.bezierCurveTo(15,-36,55,-6,0,23);
+            c.fillStyle=col; c.fill(); c.strokeStyle=ink; c.lineWidth=3; c.stroke();
+          }else if(i===2){
+            path([[10,0],[31,-15],[31,15]],col,ink,3);
+            oval(-5,0,21,18,col,ink,3);
+          }else if(i===3){
+            for(const dx of [-11,11]) oval(dx,-13,8,13,col,ink,3);
+            oval(0,4,22,18,col,ink,3);
+          }else{
+            for(let k=0;k<5;k++) oval(16*sin(k*PI*.4),-16*cos(k*PI*.4),10,10,col,ink,3);
+            oval(0,0,15,15,'#ffdf69',ink,3);
+          }
+          for(const dx of [-6,6]) oval(dx-(i===2?7:0),0,2.4,4,ink);
+        },i%2?.12:-.12);
+      });
+    }
+  },0,scale);
+}
+
+// The player owns the belt, lamp and cabinet. The guest owns the phone and the opening.
+// A fact is a consequence that actually happened in the store, never a score.
+const lampNotes={
+ gift:['最后一格','他把小黄鸭扣进了收藏册。','平平常常地把盒子送出去。'],
+ please:['小声一点','他把嗓门放轻，跟机器商量起来。','让盒子停在他手边。'],
+ miss:['空手接空气','他一把抱空，顺势做起了扩胸。','他已经伸手了。'],
+ tug:['我就摸一下','第二次，他先用指尖试你。','他开始提防传送带了。'],
+ tip:['重心不稳','他使足了劲，差点坐在地上。','两只手抱紧的时候呢？'],
+ dark:['一拍就不亮','相册里只有一张黑灯的照片。','手机举得有点慢。'],
+ secret:['假装不拍','手机放下了，录像的小红点还在。','同一件怪事多发生几次……'],
+ proof:['这回拍到了','搭子终于存下了亮灯的证据。','在镜头前多亮一会儿。'],
+ ambush:['抓个正着','他藏在身后的手机一直开着。','真的收起手机了吗？'],
+ echo:['熟悉的暗号','他听出是你，却没把你供出来。','听完他的两声敲击。'],
+ spin:['转三圈出金','他决定以后抽盒都先转三圈。','他有一套自己的抽盒仪式。'],
+ knock:['敲敲就灵','他认准了拍两下机壳就会亮。','他敲完还盯着那盏灯。'],
+ copy:['全店都信了','连来拍视频的阿橘都学了起来。','同一招，能再灵一次吗？'],
+ witness:['你一走就亮','阿橘一回头，金光就没了。','有人来的时候，灯会怎么样？'],
+ cover:['我替你挡着','搭子说是自己敲的。','认出你之后有人来检查。'],
+ sign:['店长在岗','店长一走就闹，只好留下自己的牌子。','他转身时，灯还归你管。'],
+ busted:['绿围巾露馅了','店长终于找到了捣蛋鬼。','店长能看见什么？'],
+ hush:['小鸭也会敲','他捏住银袋，里面竟然有回应。','拆开纸盒后，还能敲。']
+};
+const lampKey='prank-box:window.8';
+let keeps=[],reelOpen=false,reelPage=0,goldPhoto=null,proofPhoto=null;
+try{const past=JSON.parse(localStorage.getItem(lampKey)||'[]');if(Array.isArray(past))keeps=Object.keys(lampNotes).filter(k=>past.includes(k))}catch{}
+function foundGold(id){
+ const a=S;
+ if(!lampNotes[id]||a.facts.includes(id))return;
+ a.facts.push(id);
+ if(!keeps.includes(id)){
+  keeps.push(id);
+  try{localStorage.setItem(lampKey,JSON.stringify(keeps))}catch{}
+ }
+}
+function bubbleGold(text,secs=1.85,who='pal',rank=1){
+ const a=S;
+ if(a.btime>.28&&a.rank>rank)return;
+ a.bubble=text;a.btime=secs;a.bmax=secs;a.from=who;a.rank=rank
+}
+function chatGold(k,wait=.95){
+ if(!speech){say(k);return}
+ if(wait&&speech.left<wait)S.line={k,until:S.time+wait}
+}
+function lampStart(){
+ quiet();kill();stopMusic();album=false;reelOpen=false;paused=false;resetKeys();unlock(true);
+ goldPhoto=null;proofPhoto=null;
+ P={x:495,y:807,dir:1,ground:true,grip:false,vx:0,vy:0,run:0,thump:0};
+ S={gold:true,mode:'play',phase:'visit',time:0,st:0,ch:0,openAge:-1,nextFx:0,shock:0,hit:0,belt:0,misses:0,
+ box:.18,dir:1,auto:true,autoTravel:true,drag:null,taking:0,reach:0,grasp:false,tempted:false,pulling:0,retreat:0,peeking:0,
+ lit:false,glow:0,flash:0,lightCount:0,star:0,knocks:0,kick:0,knockAge:100,lastInput:0,
+ phone:0,filming:false,cam:'idle',ct:0,blanks:0,proof:false,hidden:false,backTurn:0,album:1,
+ trick:'',ritual:'',rt:0,pulse:0,lastBeat:0,tries:0,nextTry:5.45,charm:'',fame:0,respond:0,
+ friend:false,visitor:0,waitFriend:0,otherFace:0,missedLight:false,shows:0,queue:0,
+ boss:false,inspector:0,looking:false,checkTime:0,turnDelay:0,suspicion:0,saw:0,secretActs:0,
+ safe:false,busted:false,sign:false,prevSign:keeps.includes('sign'),known:false,grabFace:0,
+ lastKnock:-10,reply:0,tilt:0,arm:0,flinch:0,btime:0,bmax:0,rank:0,hold:0,feet:0,
+ facts:[],events:[],snap:'',done:'',spark:0,wait:0,now:'',act:0,flap:0,turn:0};
+ say('palWish');sound('fxWhirr',.54);startMusic()
+}
+function lampMove(to){
+ const a=S;
+ a.drag=null;a.auto=false;
+ if(a.phase!=='visit'){
+  a.flap=.53;a.pushDir=to;sound(to<0?'fxSlide':'fxTap',.58);
+  if(a.phase==='open'&&a.openAge<3.89){
+   a.flinch=.66;a.hold=.29;sound('fxRattle',.64);
+   if(to<0)bubbleGold('都到我手里啦！');
+   else if(a.openAge>1.4)bubbleGold('里面好像有东西！')
+  }
+  return
+ }
+ if(a.dir===to&&!(a.autoTravel&&to===1)){
+  a.dir=0;sound('fxTap',.55);
+  if(a.box>.75&&a.box<.995)bubbleGold('就差这么一点……',1.45)
+ }else{
+  a.dir=to;sound(to>0?'fxWhirr':'fxSlide',.74)
+ }
+ a.autoTravel=false;
+ if(to>0&&a.box>.995)a.dir=0
+}
+function lampInput(k){
+ if(!S.gold||!running()||paused||reelOpen)return;
+ const a=S;
+ a.lastInput=a.time;a.now=k;a.act=.43;
+ if(k==='feed'||k==='back'){lampMove(k==='feed'?1:-1);return}
+ if(k==='knock'){
+  if(a.time-a.lastKnock<.19)return;
+  const twin=a.time-a.lastKnock<1.06;
+  a.lastKnock=a.time;a.kick=.39;a.knocks++;a.knockAge=0;
+  a.shock=5;sound(twin?'fxRight':'fxKnock',.87);a.flinch=.41;
+  if(a.phase==='open'&&a.openAge>1.36&&a.openAge<3.91){
+   a.flinch=.95;a.hold=.39;foundGold('hush');
+   bubbleGold('你在里面啄我？',1.52);sound('fxPouch',.78);
+  }else if(a.phase==='visit'){
+   if(twin&&a.reply>0&&!a.known){
+    a.known=true;a.reply=0;foundGold('echo');a.nextTry=a.time+6;
+    chatGold('pal8',2);a.star=.65;
+    if(a.boss&&!a.busted)lampCover()
+   }else if(!a.known&&!a.boss&&a.cam==='idle'&&!a.ritual&&!a.reply){
+    if(twin){a.nextTry=a.time+.63;a.demand='knock'}
+    else {a.nextTry=Math.min(a.nextTry,a.time+1.44);a.demand='knock';bubbleGold('谁呀？',1.12)}
+   }else if(a.known&&!a.boss)bubbleGold('嘘……我知道是你。',1.56)
+  }
+  watchGold('knock');return
+ }
+ if(k!=='light')return;
+ a.lit=!a.lit;sound(a.lit?'fxPop':'fxTap',a.lit?.6:.68);
+ if(!a.lit){
+  if(a.cam==='raise')a.flinch=.33;
+  if(a.phase==='visit'&&a.boss&&!a.looking&&a.turnDelay>0)a.hiddenLight=true;
+  return
+ }
+ a.lightCount++;a.star=.85;
+ if(a.phase!=='visit'){
+  if(a.phase==='open'&&a.openAge<3.8)bubbleGold('金的？真是金的？',1.58);
+  return
+ }
+ if(a.trick||a.ritual&&a.rt>(a.ritual==='spin'?1.53:.83))learnGold(a.ritual);
+ if(a.boss){watchGold('light');return}
+ if(a.friend&&a.visitor>.44){
+  if(a.otherFace>.48){a.missedLight=true;a.peekAt=a.time+.66}
+  else if(!a.fame){a.spark=.68;bubbleGold('真亮了！我作证。',1.57,'sun',2)}
+ }
+ if(a.cam==='idle'||a.cam==='rest'||a.cam==='lower'){
+  if(a.blanks>=2&&a.hidden){startCam('spy');foundGold('secret')}
+  else startCam('raise');
+  if(a.fame===0)bubbleGold(a.lightCount===1?'金光！我的鸭！':a.blanks?'看！又亮了！':'这回我可盯紧了。',1.29)
+ }
+}
+function startCam(state){S.cam=state;S.ct=0}
+function lampCover(){
+ const a=S;a.safe=true;a.looking=true;foundGold('cover');
+ chatGold('pal9',3.55);bubbleGold('是我敲的！',1.5,'pal',3)
+}
+function summonFriend(){
+ const a=S;if(a.friend||a.boss)return;
+ a.friend=true;a.waitFriend=0;a.visitor=0;
+ if(!a.fame){a.callOut=1.1}
+}
+function summonBoss(){
+ const a=S;if(a.boss||a.phase!=='visit')return;
+ a.boss=true;a.friend=false;a.inspector=0;a.looking=true;a.checkTime=0;a.turnDelay=0;
+ a.hidden=false;a.cam='idle';a.filming=false;a.ritual='';a.trick='';a.pulse=0;
+ sound('fxDoor',.77);
+ if(a.known)lampCover();
+ else {bubbleGold('哪儿坏了？我看看。',1.91,'boss',3);chatGold('boss1',2.1)}
+}
+function watchGold(what){
+ const a=S;
+ if(!a.boss||a.inspector<.6||a.phase!=='visit'||a.safe||a.busted||a.sign)return;
+ if(a.looking){
+  if(what==='back'||what==='knock'||what==='light'){
+   a.saw++;a.shock=7;a.feet=.86;
+   if(a.saw>=2){
+    a.busted=true;foundGold('busted');a.snap='caught';
+    bubbleGold('就你那条绿围巾。',2.33,'boss',4);
+    chatGold('boss3',2.1)
+   }else{bubbleGold('刚才谁动了？',1.62,'boss',3);chatGold('boss2',1.1)}
+  }
+ }else if(!a.turnDelay){
+  a.turnDelay=1.15;a.hiddenLight=false;a.suspect=what;
+  bubbleGold('店长！又来啦！',1.13,'pal',3)
+ }
+}
+function inspectGold(dt){
+ const a=S;
+ a.inspector=clamp(a.inspector+(a.boss?dt*1.27:-dt*2));
+ if(!a.boss||a.inspector<.98||a.safe||a.busted||a.sign)return;
+ a.checkTime+=dt;
+ if(a.turnDelay>0){
+  a.turnDelay-=dt;
+  if(a.turnDelay<=0){
+   a.turnDelay=0;a.looking=true;a.checkTime=0;
+   if(a.lit&&a.suspect==='light'||a.dir<0||a.kick>.07){watchGold('knock');return}
+   a.secretActs++;
+   if(a.secretActs>=2){
+    a.sign=true;foundGold('sign');a.snap='sign';sound('fxStamp',.75);
+    bubbleGold('行，我把工牌留这儿看着。',2.55,'boss',4)
+   }else bubbleGold('我一回来就好了？',1.89,'boss',3)
+  }
+ }else if(a.looking&&a.checkTime>2.62){
+  a.looking=false;a.checkTime=0;
+  bubbleGold('那我先走了啊。',1.55,'boss',2)
+ }else if(!a.looking&&a.checkTime>5.1){
+  a.looking=true;a.checkTime=0;bubbleGold('嗯？',.87,'boss')
+ }
+}
+function learnGold(trick){
+ const a=S;
+ a.trick='';a.ritual='';a.nextTry=a.time+4.5;
+ if(a.charm===trick){
+  a.fame++;a.queue=1;foundGold('copy');summonFriend();
+  bubbleGold(trick==='spin'?'真得转三圈诶！':'敲两下！我也试试！',2.04,'sun',3);
+  a.snap='copy';a.parade=a.time
+ }else{
+  a.charm=trick;a.fame=1;foundGold(trick);summonFriend();
+  bubbleGold(trick==='spin'?'我一转圈就出金！':'敲两下真的有用！',1.94,'pal',3);
+  a.snap='trick'
+ }
+}
+function tryGold(dt){
+ const a=S;
+ if(a.boss)return;
+ if(!a.ritual&&a.time>=a.nextTry&&!a.lit&&!a.filming&&a.cam==='idle'&&a.box<.8&&a.dir===0){
+  a.ritual=a.demand||a.charm||(a.tries%2?'spin':'knock');a.demand='';
+  a.rt=0;a.lastBeat=0;a.tries++;
+  if(a.ritual==='spin')bubbleGold(a.charm?'阿橘，看好了！':'听说转三圈管用……',1.69);
+  else bubbleGold(a.charm?'再敲两下试试。':'喂，里面有人吗？',1.28)
+ }
+ if(!a.ritual)return;
+ a.rt+=dt;
+ const spin=a.ritual==='spin',dur=spin?2.05:1.21;
+ if(!spin){
+  const beats=Number(a.rt>.32)+Number(a.rt>.88);
+  if(beats>a.lastBeat){a.lastBeat=beats;a.pulse=.33;sound('fxKnock',.79);if(beats===2)a.reply=3.78}
+ }
+ if(!a.trick&&a.rt>=dur){
+  a.trick=a.ritual;a.respond=3.25;
+  if(!a.lit)bubbleGold(spin?'三圈了……':'咦？',1.24)
+ }
+ if(a.trick){
+  a.respond-=dt;
+  if(a.respond<=0){
+   a.ritual='';a.trick='';a.nextTry=a.time+(a.tries<3?2.9:5.75);
+   if(!a.known&&a.charm)bubbleGold('刚才明明行的呀。',1.48)
+  }
+ }
+}
+function photoGold(real){
+ const a=S;
+ a.snap=real?'light':'blank';a.flash=.14;sound('fxPhoto',.76);
+ a.filming=false;a.review=real;a.proof=a.proof||real;
+ if(real){
+  foundGold('proof');if(a.hidden)foundGold('ambush');
+  if(!a.fame)bubbleGold(a.hidden?'嘿嘿，抓到了吧！':'拍到了！这次有证据！',1.64,'pal',2);
+  a.star=.78
+ }else{
+  a.blanks++;foundGold('dark');a.flinch=.64;
+  if(!a.fame)bubbleGold(a.blanks===1?'怎么拍出来是黑的？':'我手机有毒吧……',1.71,'pal',2);
+  if(a.blanks===1)chatGold('palMiss',1.38);
+  if(a.blanks>=2)summonFriend()
+ }
+ startCam('check')
+}
+function filmGold(dt){
+ const a=S;a.ct+=dt;
+ const approach=v=>a.phone+=clamp(v-a.phone,-dt*3.15,dt*3.15);
+ if(a.boss||a.phase!=='visit'){
+  a.filming=false;approach(0);a.backTurn=clamp(a.backTurn-dt*2.65);return
+ }
+ if(a.cam==='raise'){
+  if(a.ct>.32)approach(1);
+  if(a.ct>.79){startCam('focus');a.filming=true;sound('fxFake',.55)}
+ }else if(a.cam==='focus'){
+  approach(1);if(a.ct>.92)photoGold(a.lit)
+ }else if(a.cam==='check'){
+  approach(.77);
+  if(a.ct>1.1){startCam('lower');a.hidden=a.blanks>=2&&!a.proof}
+ }else if(a.cam==='lower'){
+  approach(0);
+  if(a.ct>.48){
+   if(a.hidden){startCam('spy');foundGold('secret');bubbleGold('不拍了。我走啦。',1.75)}
+   else startCam('idle')
+  }
+ }else if(a.cam==='spy'){
+  a.backTurn=ease((a.ct-.08)/.68);approach(.18+.17*ease((a.ct-.32)/.45));a.filming=a.ct>.34;
+  if(a.lit&&a.ct>.34){a.spyExposure=(a.spyExposure||0)+dt;if(a.spyExposure>.24){photoGold(true);a.hidden=false}}
+  else a.spyExposure=0;
+  if(a.ct>5.6){startCam('idle');a.hidden=false;a.filming=false;bubbleGold('还真沉得住气。',1.52)}
+ }else{approach(0);a.filming=false}
+ if(a.cam!=='spy')a.backTurn=clamp(a.backTurn-dt*2.6)
+}
+function othersGold(dt){
+ const a=S;
+ a.visitor=clamp(a.visitor+dt*(a.friend?1.36:-1.92));
+ if(!a.friend)return;
+ a.waitFriend+=dt;
+ if(a.callOut&&a.waitFriend>a.callOut){a.callOut=0;bubbleGold('阿橘，快来看！',1.34,'pal',1)}
+ if(a.waitFriend>.86&&!a.friendSpoke){
+  a.friendSpoke=true;
+  if(!a.fame)chatGold('sun1',1.8)
+ }
+ if(a.fame>=2){a.queue=clamp(a.queue+dt);return}
+ if(a.charm)return;
+ const prev=a.otherFace;
+ a.otherFace=clamp(a.otherFace+dt*(a.waitFriend%6.1>2.42?2.5:-3.4));
+ if(a.peekAt&&a.time>a.peekAt){
+  a.peekAt=0;a.otherFace=0;a.waitFriend=0;
+  if(a.missedLight&&!a.lit){
+   a.shows++;foundGold('witness');
+   bubbleGold(a.shows===1?'哪亮了呀？':'又拿我寻开心？',1.84,'sun',3);
+   if(a.shows>=3)summonBoss()
+  }else if(a.lit){bubbleGold('还真亮了！',1.33,'sun',2);chatGold('mint2')}
+  a.missedLight=false
+ }
+ if(prev<.5&&a.otherFace>=.5&&!a.lit&&!a.proof)bubbleGold('我去隔壁看看。',1.35,'sun')
+}
+function retractGold(){
+ const a=S;
+ if(a.phase!=='visit'||!a.grasp)return;
+ a.grasp=false;a.misses++;a.retreat=1;a.taking=0;a.flinch=.63;
+ sound('fxFake',.81);sound('fxSlide',.53);jolt(5);foundGold('miss');
+ if(a.misses===1){bubbleGold('咳，我活动活动。',1.92);chatGold('pal3',1.55)}
+ if(a.misses===2){foundGold('tug');bubbleGold('它还真会躲！',1.57)}
+ if(a.misses===3){a.pulling=1;bubbleGold('我可抓紧了啊！',1.7);chatGold('palHeave',1.51)}
+ if(a.misses>=4){if(a.boss)watchGold('back');else summonBoss()}
+ if(!a.proof&&!a.busted&&!a.safe&&!a.sign){a.shotAt=a.time+.32}
+}
+function goldPosition(v){
+ const a=S,old=a.box;a.box=clamp(v);a.belt+=(a.box-old)*556;
+ if(a.box>=.765&&old<.765&&a.phase==='visit'){
+  a.grasp=true;a.tempted=true;sound('fxGrab',.56);
+  if(a.misses===1){a.peeking=1.1;chatGold('pal4',1.1)}
+  if(a.misses>=2){a.pulling=1;if(a.misses!==2)chatGold('palHeave',.46)}
+ }
+ if(old-a.box>.00001&&a.grasp&&a.box<.748)retractGold();
+ if(a.box<.994)a.taking=0
+}
+function beltGold(dt){
+ const a=S;
+ const old=a.box;
+ if(a.drag==null&&a.dir){
+  let v=a.box<.61?.74:a.box<.77?.42:.173;
+  if(a.dir<0)v=1.21;
+  if(a.auto)v=.49;
+  goldPosition(a.box+dt*a.dir*v);
+  if(a.auto&&a.box>=.47){a.dir=0;a.auto=false;goldPosition(.47)}
+  if(a.box<=0||a.box>=1){a.auto=false;a.dir=0}
+ }
+ a.reach+=clamp(ease((a.box-.43)/.48)-a.reach,-dt*3.4,dt*2.77);
+ if(a.box>=.999&&a.drag==null&&a.dir>=0){
+  a.taking+=dt;
+  if(a.taking>=(a.misses===1?1.4:1.06)){
+   a.phase='open';a.st=0;a.openAge=0;a.dir=0;a.grasp=false;a.filming=false;a.ritual='';a.trick='';a.charmLocked=a.charm;
+   if(a.misses>=3){foundGold('tip');a.flinch=.96;sound('fxTumble',.82)}
+   a.nextFx=0;a.kick=0;a.hold=0
+  }
+ }
+ if(a.box>.79&&a.box<.998&&!a.dir&&a.drag==null){
+  a.wait+=dt;
+  if(a.wait>1.1&&!a.ask){a.ask=1;chatGold('pal5',1.1);bubbleGold('手都酸了。',1.78)}
+  if(a.wait>5.5&&a.ask===1){a.ask=2;foundGold('please');bubbleGold('拜托了……给我吧。',2.67,'pal',2);a.snap='plead'}
+ }else{a.wait=0;a.ask=0}
+}
+function revealGold(dt){
+ const a=S;
+ if(a.hold<=0)a.openAge+=dt;
+ const t=a.openAge;
+ while(a.nextFx<packSounds.length&&t>=packSounds[a.nextFx][0]){
+  const [,k,v]=packSounds[a.nextFx++];sound(k,v)
+ }
+ if(t>=3.97&&!a.pop){
+  a.pop=true;a.star=1.31;a.spark=1.3;a.flash=.075;
+  if(!a.facts.length)foundGold('gift');
+  chatGold('palWin',2);
+ }
+ if(t>4.49&&!a.awake){a.awake=true;a.snap='prize'}
+ if(t>5.7&&!a.filled){a.filled=true;sound('fxStamp',.71)}
+ if(t>=6.4&&a.phase==='open'){a.phase='after';a.st=0}
+ if(a.phase==='after'&&a.st>=1.83&&!speech){
+  a.done=['busted','sign','cover','copy','ambush','witness','echo','knock','spin','proof','secret','dark','please','tip','tug','miss','hush','gift'].find(k=>a.facts.includes(k))||'gift';
+  a.mode='result';a.st=0;resetKeys();sound('fxPhoto',.76)
+ }
+}
+function lampTick(dt){
+ const a=S;
+ for(const k of ['act','hit','kick','flinch','btime','pulse','peeking','retreat','pulling','star','flash','spark','reply','hold','feet','flap'])a[k]=Math.max(0,a[k]-dt);
+ if(!speech&&a.line){if(a.time<a.line.until)say(a.line.k);a.line=null}
+ if(a.shotAt&&a.time>=a.shotAt){a.snap='miss';a.shotAt=0}
+ a.glow=mix(a.glow,Number(a.lit),1-Math.exp(-dt*19));a.shock*=Math.exp(-11*dt);
+ a.knockAge+=dt;
+ if(a.phase==='visit'){beltGold(dt);tryGold(dt);othersGold(dt);inspectGold(dt)}
+ else revealGold(dt);
+ filmGold(dt);
+ const dest=a.kick?894:a.now==='light'&&a.act>0?701:a.dir<0?360:a.dir>0?683:508;
+ const v=clamp((dest-P.x)*10,-1120,1120);
+ P.x+=dt*v;P.vx=v;P.run=clamp(Math.abs(v)/705);
+ P.y=807-87*sin(PI*clamp(a.kick/.39));
+ a.album+=clamp((a.time<3.64&&!a.lit&&a.box<.767||a.filled?1:0)-a.album,-dt*4.9,dt*3.5)
+}
+
+// The cutaway shows only the player what is happening on both sides of the wall.
+let goldCamera={x:0,y:0,z:1};
+const goldBoxX=q=>910+575*q;
+function lampBackdrop(lit){
+ storeFloor();machineBack();
+ // The top shelf is the work light for this single box.
+ if(lit>.005){
+  c.save();c.globalAlpha=lit*.75;
+  oval(1450,518,916,813,Packet.radial(1286,387,835,'#fffadaee','#ffce3587','#ff950500'));
+  path([[1190,268],[2304,843],[1230,836]],gradient(321,484,'#fff7a9cb','#fff18300'));
+  for(let i=0;i<19;i++){
+   const q=(clockTime*(.34+i%4*.09)+i*.363)%1;
+   const x=1255+(i*289%888)+21*sin(2*PI*q+i);
+   star(x,792-q*600,sin(PI*q)*(7+i%4*4),i%2?'#fffde7':'#ffed6c')
+  }
+  c.restore()
+ }
+}
+function lampTrim(lit){
+ partition(1);
+ goldBeacon(1160,346,lit,clockTime)
+}
+function lampSelf(a){
+ const x=P.x,y=P.y,left=a.dir<0,active=a.act>0;
+ const light=a.now==='light'&&active,knock=a.kick>0;
+ const up=clamp(a.act/.43);
+ const endX=x+153,endY=y-84-12*up;
+ const bx=goldBoxX(a.box);
+ if(a.phase==='visit'&&bx>endX){
+  const pts=[];
+  for(let j=0;j<40;j++){
+   const f=j/39;pts.push([mix(endX,bx-100,f),mix(endY,726,f)+(left?9:68)*sin(PI*f)+4*sin(clockTime*9+f*19)])
+  }
+  path(pts,null,'#09263a',14,false);path(pts,null,'#57cede',8,false);
+  if(a.dir||a.drag!=null)for(let j=2;j<38;j+=4)path([pts[j],pts[j+1]],null,'#fff6b4',6,false)
+ }
+ if(a.phase==='visit'){
+  local(endX,endY,()=>{
+   rounded(-51,-29,99,57,20,gradient(-27,54,'#ffeb8a','#ffa334','#c3342e'),ink,5);
+   rounded(-30,-16,64,28,10,'#1c394f');
+   for(let i=0;i<3;i++)rounded(-20+15*i,-10,7,16,3,active?'#fffa71':'#8dffeb')
+  },-.06)
+ }
+ if(light){
+  path([[endX,endY],[941,462],[988,462],[1060,264],[1090,264]],null,'#ffeb7788',9,false);
+  star(endX,endY,26,'#fffca8')
+ }
+ actor('me',x,y,317,{face:1,pose:knock?'point':a.phase==='after'?'wave':'stand',
+  hand:a.phase==='visit'||knock?[endX,endY]:null,both:left,emote:a.feet?'wince':a.safe?'shy':left?'hope':'look',
+  mood:a.flinch||a.lit?'wink':a.feet?'wow':'happy',jump:knock,run:P.run,
+  lean:left?-.23:knock?.25:.055+P.vx*.00011,gazeX:1,gazeY:a.lit?-.68:-.19});
+ if(knock){
+  const p=1-a.kick/.39;
+  oval(1061,584,30+p*96,30+p*96,null,'#fff5a7',8*(1-p)+1);
+  bold('咚',969,475-p*57,53,'#fff5b2',121,ink,8)
+ }
+ if(a.feet>0)popMarks(P.x+7,P.y-355);
+}
+function goldOrbit(x,y,q,r=196){
+ if(q<=0||q>=1)return;
+ c.save();c.translate(x,y);c.strokeStyle='#fff9c8';c.lineWidth=7;
+ for(let i=0;i<2;i++){c.beginPath();c.ellipse(0,0,r,31,0,PI*i-q*16,PI*i+2.2-q*16);c.stroke()}
+ c.restore();
+}
+function lampExtra(a){
+ if(a.queue&&a.friend){
+  const dt=a.time-a.parade;
+  const q=clamp((dt-.57)/1.94);
+  actor('mint',2294+350*(1-ease(dt/.63)),739,231,{face:-1,turn:a.charm==='spin'?q*PI*6:0,emote:'hope',mood:'wow',pose:'point',lean:.11*sin(dt*12)});
+  if(a.charm==='spin')goldOrbit(2290,691,q,122);
+  else if(dt<3.3)popMarks(2258,439)
+ }
+ if(a.visitor>.01){
+  const x=2148+457*(1-ease(a.visitor)),q=a.queue?clamp((a.time-a.parade)/2.02):0;
+  const spin=a.charm==='spin'?q:0;
+  const poke=a.charm==='knock'&&a.queue?sin(q*4*PI):0;
+  const turn=a.otherFace;
+  actor('sun',x,822-18*Math.abs(poke),309,{face:-1,turn:spin*6*PI+turn*2.26,pose:'point',
+    lean:-.08+.12*poke,run:1-a.visitor,emote:a.charm?'hope':a.shows?'suspicious':'look',gazeX:-.94,gazeY:-.34,mood:a.lit?'wow':'normal'});
+  goldOrbit(x,768,spin,166);
+  if(a.queue&&a.charm==='knock'&&q<1&&poke>.4)popMarks(x-124,638)
+ }
+ if(a.boss||a.prevSign){
+  const real=a.boss&&!a.sign&&!a.safe;
+  const x=2167+(real?420*(1-ease(a.inspector)):0);
+  if(real){
+   actor('boss',x,836,343,{face:-1,turn:a.looking?0:2.61,pose:'point',gazeX:-1,run:a.inspector<1?.84:0,
+    mood:a.busted?'wink':'normal',emote:a.looking?'suspicious':'deadpan',lean:a.looking?-.13:.08});
+   if(a.looking&&a.checkTime<.44)popMarks(x+17,442);
+   if(a.turnDelay>.03)bold('?',x,405,75,'#fff7a8',75,night,8)
+  }else if((a.sign||a.prevSign&&!a.boss)&&a.visitor<.13){
+   local(x+14,822,()=>{
+    oval(0,0,159,26,'#95502159');rounded(-135,-27,270,30,10,'#6c4c37');
+    rounded(-22,-266,45,249,6,'#b97845');
+    rounded(-136,-391,272,320,25,'#e5ad62','#694432',7);
+    rounded(-124,-392,242,309,18,'#fff9d8');
+    actor('boss',0,-151,206,{face:-1,pose:'stand',gazeX:-1,mood:'normal',emote:'deadpan',shadow:false,t:0});
+    rounded(-120,-144,240,63,9,'#38517b');label('店长在岗',0,-113,38,'white',950)
+   },-.09,.91)
+  }
+ }
+}
+function lampGuest(a){
+ const t=clockTime,step=a.phase==='visit',toward=a.visitor*.7+a.inspector*.6;
+ const xBox=goldBoxX(a.box),sp=a.ritual==='spin'?clamp(a.rt/2.05):0;
+ const moving=sp>0&&sp<1,turn=a.backTurn;
+ const tap=sin(PI*clamp(a.pulse/.33)),reach=a.reach,grip=a.grasp;
+ const recoil=sin(PI*clamp(a.retreat)),stumble=a.misses>2?recoil:0;
+ const knock=a.ritual==='knock'?ease(a.rt/.32)*(1-ease((a.rt-1.33)/.65)):0;
+ const x=1847+turn*88-66*toward-100*reach*(1-a.phone)+123*stumble-167*knock;
+ const y=825-66*sin(PI*clamp(a.star/.85))-16*tap+34*stumble;
+ const hPhone=x-278+turn*46,vPhone=722-a.phone*186+5*sin(t*4.45);
+ const activeCam=a.phone>.04;
+ const hand=activeCam?[hPhone+48,vPhone+15]:knock>.03?[x-260-tap*73,657]:grip||reach>.29?[Math.max(x-288,xBox+115),654+35*recoil]:a.album>.1?[x-199,674]:null;
+ if(!step){
+  const swing=(a.pushDir||0)*sin(PI*clamp(a.flap/.53));
+  customerAtCounter('pal',1485+65*swing,823,a.openAge,{arrive:1,grip:1,reach:1,peek:0,startle:a.flinch,shake:a.flinch*.37*sin(t*32)+swing*.74,fall:0,prize:'duck'});
+  if(a.album>.012&&a.filled)local(1433,392,()=>goldCollection(0,0,1.15,true,t),-.068,a.album);
+  return
+ }
+ if(a.retreat>.07&&a.misses===1)for(let side of [-1,1])for(let i=0;i<3;i++)
+  path([[x+side*210,y-236+i*26],[x+side*302,y-254+i*32]],null,'#fffbd4',7,false);
+ const emote=a.flinch>.24?'wince':a.ask===2?'shy':a.cam==='check'?a.review?'delight':'deadpan':a.known?'shy':
+   a.peeking||a.hidden?'suspicious':a.lit?'delight':a.reach>.58?'hope':knock?'listen':'look';
+ actor('pal',x,y,443,{face:-1,turn:turn*2.55+6*PI*sp,hand:a.retreat>.39?null:hand,both:a.phone>.37||grip&&a.misses>=2,
+  lean:-.025-.16*reach-.14*knock-.14*tap+.53*stumble+.21*a.flinch+.1*turn+.053*sin(sp*6*PI),
+  mood:a.retreat>.35||a.star>.1?'wow':a.peeking?'normal':'happy',pose:stumble>.53?'sit':a.retreat>.42?'wave':knock?'point':'stand',emote,
+  gazeX:a.boss?.86:-.96,gazeY:a.cam==='check'?.65:a.lit||a.trick?-.78:grip?.35:.08,jump:!!moving,run:moving?.9:turn*.36});
+ goldOrbit(x,y-62,sp,228);
+ if(moving)bold(String(Math.min(3,1+Math.floor(sp*3))),x-218,393,70,gold,91,night,8);
+ if(tap>.17){popMarks(x-287,600);bold('叩',x-298,563,41,'#fff6a4',98,ink)}
+ if(a.peeking>.45&&!activeCam)popMarks(x-225,575);
+ if(a.album>.01)local(x-242,y-102,()=>goldCollection(0,0,.86,false,t),-.05,a.album);
+ if(activeCam){
+  if(a.filming&&a.cam!=='spy'){
+   c.save();c.globalAlpha=.64;path([[hPhone-59,vPhone],[1023,355],[1023,156]],'#fcfbba38');
+   for(let u of [1023,1297])for(let v of [157,369])path([[u+(u<1150?51:-51),v],[u,v],[u,v+(v<250?50:-50)]],null,'white',6,false);
+   c.restore()
+  }
+  const spy=a.cam==='spy';
+  goldPhone(hPhone,vPhone,spy?.79:1.12,spy?-.17:.05*sin(t*4)-.03,a.filming,a.cam==='check'?Number(a.review):a.glow,t)
+ }
+ if(a.ritual&&a.trick&&!a.lit)star(x+60,y-511,21+4*sin(t*8),'#fff7b3');
+}
+function lampChat(a){
+ if(a.btime<=0)return;
+ const q=Math.min(ease((a.bmax-a.btime)/.13),ease(a.btime/.16));
+ const x=a.from==='pal'?1763:1924,tx=a.from==='pal'?34:139;
+ const w=clamp(a.bubble.length*38+86,196,686);
+ local(x,a.from==='pal'?232:278,()=>{
+  rounded(-w/2,-57,w,115,42,'#09244b42');
+  rounded(-w/2,-65,w,115,42,'#fffefa','#502d30',5);
+  const tip=Math.min(w/2-46,tx);
+  path([[tip-22,47],[tip+23,81],[tip+24,47]],'#fffefa','#502d30',5,false);
+  path([[tip-24,45],[tip+21,78],[tip+25,45]],'#fffefa');
+  label(a.bubble,0,-5,38,'#482e38',930,'center',w-33)
+ },-.025,q)
+}
+function lampLayout(){
+ const z=Math.min(W/2360,1.015);
+ return {z,x:W/2-1177*z,y:468-465*z}
+}
+function takeGoldPhoto(a){
+ const {x,y,z}=goldCamera;
+ const shot=document.createElement('canvas');shot.width=620;shot.height=401;
+ const once=a.snap;a.snap='';
+ const px=once==='miss'?753:once==='sign'||once==='copy'||once==='caught'?1180:1010;
+ const py=once==='sign'||once==='miss'?189:140;
+ const sw=once==='sign'?1168:1220;
+ shot.getContext('2d').drawImage(cv,(x+px*z)*cv.width/W,(y+py*z)*cv.height/H,sw*z*cv.width/W,sw*401/620*z*cv.height/H,0,0,620,401);
+ if(once==='prize')goldPhoto=shot;
+ else proofPhoto=shot
+}
+function lampStage(){
+ const a=S;goldCamera=lampLayout();
+ const {z,x,y}=goldCamera;
+ c.fillStyle='#133d58';c.fillRect(0,0,W,H);
+ c.save();c.translate(x+a.shock*sin(clockTime*72),y+a.shock*cos(clockTime*65));c.scale(z,z);
+ lampBackdrop(a.glow);
+ lampSelf(a);
+ const px=goldBoxX(a.box),pry=812-18*sin(PI*clamp(a.kick/.39))-9*a.flinch;
+ if(a.phase==='visit'){
+  oval(px,818,133,14,'#19394e55');
+  if(a.lit)oval(px,679,217,217,Packet.radial(px,679,217,'#fff3b099','#ffe13f00'));
+  local(px,pry,()=>Packet.draw(c,0,0,267,{glow:a.lit}),.035*a.dir+.085*sin(clockTime*36)*a.flinch)
+ }
+ lampExtra(a);lampGuest(a);lampTrim(a.glow);
+ if(a.spark>0)for(let i=0;i<12;i++){
+  const u=(2*PI*i/12)+clockTime*.64,r=205+34*sin(i*3);
+  star(1670+r*cos(u),476+r*sin(u),13*a.spark,'#fff6a4')
+ }
+ lampChat(a);c.restore();
+ if(a.snap&&(a.btime<=0||a.bmax-a.btime>.15||a.snap==='prize'))takeGoldPhoto(a);
+ if(a.flash>.001){c.fillStyle='rgba(255,252,209,'+a.flash*3.3+')';c.fillRect(0,0,W,H)}
+ if(!paused){
+  target('bulb',x+1160*z,y+259*z,231*z,221*z);
+  if(a.phase==='visit')target('package',x+px*z,y+(pry-121)*z,321*z,310*z);
+  target('wall',x+673*z,y+494*z,796*z,541*z)
+ }
+}
+function switchSymbol(id,active){
+ const ink='#143456';
+ if(id==='light'){
+  oval(0,-6,24,24,active?'#fffed5':'#fffa97',ink,5);
+  rounded(-12,15,24,14,5,ink);rounded(-8,29,16,6,3,ink);
+  for(let i=-2;i<=2;i++)local(0,-6,()=>rounded(-3,-42,6,10,3,ink),i*.76);
+  star(0,-6,15,'#f6990f',5)
+ }else if(id==='knock'){
+  local(-5,0,()=>{
+   rounded(-7,-12,14,51,6,'#ffcd69',ink,5);
+   rounded(-32,-27,64,35,7,'#f78054',ink,5);
+   rounded(-21,-22,8,23,3,'#ffe0ab')
+  },-.5);
+  for(let i=0;i<3;i++)local(18,12,()=>rounded(-2,-34,5,14,3,ink),.36+i*.64)
+ }else if(active){
+  for(const s of [-1,1])rounded(13*s-7,-23,15,46,5,ink)
+ }else{
+  const d=id==='back'?-1:1;
+  for(const s of [-1,1])path([[-10*d+s*13,-22],[11*d+s*13,0],[-10*d+s*13,22]],null,ink,10,false)
+ }
+}
+function lampControls(a){
+ const w=Math.min((R-L-60)/4,382),y=B-77;
+ const sh=W<1770?.88:1;
+ rounded(-34,B-172,W+68,346,44,gradient(B-173,234,'#5eb4cb','#22537a','#123451','#0c253c'),'#10314d',8);
+ rounded(0,B-169,W,8,4,'#befafd');
+ const entries=[['back','收回','A'],['feed','送盒','D'],['knock','敲敲','空格'],['light',a.lit?'灭灯':'亮灯','J']];
+ for(let i=0;i<4;i++){
+  let [k,txt,key]=entries[i];
+  const x=W/2+(i-1.5)*w,stop=k==='back'&&a.dir<0||k==='feed'&&a.dir>0&&!a.auto;
+  const downNow=a.act>.24&&a.now===k,on=stop||k==='light'&&a.lit;
+  if(stop)txt='停住';
+  if(a.phase!=='visit'&&i<2)txt=i?'晃右':'晃左';
+  const pale=['#edfcff','#bbffff','#fff2da','#fff8b1'][i],rim=['#3478b5','#149885','#c76351','#d98a10'][i];
+  const fill=['#83c6ff','#54e3cd','#ff997e','#ffdb30'][i],ww=w-27;
+  local(x,y+(downNow?7:0),()=>{
+   rounded(-ww/2,-62,ww,134,48,'#0e2946');
+   rounded(-ww/2+4,-59,ww-8,124,45,rim,'#102946',4);
+   rounded(-ww/2+4,-60,ww-8,112,44,gradient(-52,107,pale,fill),on?'#fffba9':'#ecffff',on?7:4);
+   rounded(-ww*.29,-50,ww*.58,6,3,'#ffffffb5');
+   local(-ww*.31,-2,()=>switchSymbol(k,on),0,Math.min(sh,w/305));
+   label(txt,touch?ww*.12:ww*.045,-3,49,ink,950,'center',ww*(touch?.57:.42));
+   if(!touch){
+    const kw=key.length>1?70:49;
+    rounded(ww*.34-kw/2,-27,kw,48,13,'#122e4bba');
+    label(key,ww*.34,-1,29,'#fff',900,'center',kw-8)
+   }
+  });
+  target(k,x,y,ww+10,148,txt)
+ }
+ roundTool('pause',R-57,T+60,45);roundTool('mute',R-171,T+60,45);
+ if(!effectsOn&&!muted)badge(R-135,T+155,'音效已关',211);
+ const ww=clamp(W*.17,265,383);
+ slant(L+ww/2+8,T+52,ww,78,'#102641de',23,-.09,'#9adaec',3);
+ star(L+48,T+52,23,'#ffe151',5);
+ label('只差一只鸭',L+ww/2+34,T+52,40,'#fff',940,'center',ww-89);
+ if(speech){
+  const line=beatAt(phrases[speech.k],sourceTime(speech.k,audioAge()))||speech.line;
+  const wide=Math.min(W*.61,line.length*39+175);
+  const sy=B-202;
+  rounded(W/2-wide/2,sy-39,wide,74,32,'#061d35e8','#d9fbffcc',2);
+  label(speech.name,W/2-wide/2+65,sy,32,'#ffe074',920,'center',100);
+  label(line,W/2+48,sy,37,'#fff',830,'center',wide-142)
+ }
+}
+function lampPause(){
+ const x=W/2;sheet('先躲一会儿',Math.min(W-64,1268),913);roundTool('close',x+Math.min(W*.4,530),152,43);
+ label('你在机器里。盒子和金灯都听你的，拆盒交给搭子。',x,292,36,ink,840,'center',W-133);
+ label(touch?'点送盒或收回，再点一下停住。盒子也可以直接拖动。':'A 收回    D 送盒    再按停住    空格 敲机壳    J 金灯',x,360,32,'#345b72',770,'center',W-135);
+ cta('resume',x,483,717,104,'回到机舱');
+ cta('mute',x-337,616,280,82,muted?'静音中':'声音开',false);
+ cta('effects',x,616,280,82,effectsOn?'音效开':'音效关',false);
+ cta('music',x+337,616,280,82,musicOn?'配乐开':'配乐关',false);
+ cta('restart',x-241,759,423,91,'重新进店',false);
+ cta('reel',x+241,759,423,91,'店里传闻',false);
+ cta('home',x,895,411,80,'回到店门',false)
+}
+function lampReport(){
+ const a=S,x=W/2,w=Math.min(W-76,1540);
+ shopBackdrop();sheet(lampNotes[a.done][0],w,888);
+ const pic=proofPhoto||goldPhoto;
+ const sc=w/1540;
+ local(x,499,()=>{
+  local(-342,0,()=>{
+   rounded(-315,-208,634,463,17,'#2344643b');
+   rounded(-320,-220,634,463,17,'white','#c4d6e2',3);
+   if(pic)c.drawImage(pic,-304,-204,602,390);
+   label('盲盒店   ·   今天',-3,213,32,'#405574',860)
+  },-.053);
+  goldCollection(340,-49,1.16,true,a.time);
+  label(lampNotes[a.done][1],352,141,36,ink,880,'center',655);
+  label('小黄鸭，终于集齐啦。',352,202,33,'#416280',760,'center',627)
+ },0,sc);
+ const step=Math.min(449,w*.31);
+ cta('home',x-step,875,step*.81,99,'回店门',false);
+ cta('reel',x,875,step*.87,99,'店里传闻',false);
+ cta('restart',x+step,872,step*.93,114,'再逗一次')
+}
+function lampReel(){
+ const m=W/2,w=Math.min(1550,W-62),keys=Object.keys(lampNotes),lastPage=Math.ceil(keys.length/6)-1;
+ const dx=w*.237;
+ sheet('店里传闻  '+keeps.length+' / '+keys.length,w,955);
+ roundTool('close',m+w/2-92,137,43);
+ for(let i=0;i<6;i++){
+  const id=keys[i+reelPage*6];if(!id)continue;
+  const [title,desc,hint]=lampNotes[id],got=keeps.includes(id);
+  const x=m+dx*((i%2)*2-1),y=328+186*Math.floor(i/2);
+  rounded(x-dx*.96,y-74,dx*1.92,153,28,got?'#ffecab':'#dbeaf3',got?'#fdb539':'#c1d8e8',4);
+  if(got)star(x-dx*.75,y-16,30,'#ff9c21',5);
+  else label('?',x-dx*.75,y-17,53,'#95abb9',900);
+  label(got?title:'还没听说过',x+19,y-24,40,got?'#754712':'#44657c',950,'center',dx*1.3);
+  label(got?desc:hint,x,y+32,32,ink,740,'center',dx*1.78)
+ }
+ if(reelPage>0)cta('older',m-316,902,315,88,'上一页',false);
+ if(reelPage<lastPage)cta('newer',m+316,902,315,88,'下一页',false);
+ label((reelPage+1)+' / '+(lastPage+1),m,906,36,ink)
+}
+function lampTitle(){
+ const t=clockTime,f=t%6.7,z=Math.min(W/2320,1.04);
+ const lit=ease((f-1.07)/.32)*(1-ease((f-3.43)/.2));
+ const up=ease((f-1.99)/.53)*(1-ease((f-5.35)/.49)),flinch=sin(PI*clamp((f-3.51)/.78));
+ c.fillStyle='#143b53';c.fillRect(0,0,W,H);
+ c.save();c.translate(W/2-1175*z,482-463*z);c.scale(z,z);
+ lampBackdrop(lit);
+ actor('me',722,808,332,{face:1,pose:'point',lean:.11,mood:lit?'wink':'happy',emote:'look',hand:[881,662],gazeX:1,gazeY:-.67});
+ actor('pal',1909,835-49*lit,460,{face:-1,mood:lit?'wow':'happy',emote:flinch>.1?'wince':up>.6?'suspicious':'hope',
+  lean:.11*flinch-.06,hand:[1682,674-178*up],gazeX:-1,gazeY:-.4});
+ Packet.draw(c,1359,817,286,{glow:lit>.44});lampTrim(lit);
+ if(up>.04)goldPhone(1627,709-230*up,1.15*up,-.11,up>.83,lit,t);
+ if(up<.3)wantBubble({guest:challengers[0]},1649,290,clamp(1-4*up));
+ if(flinch>.1)popMarks(2059,379);
+ c.restore();logo();
+ const w=clamp(W*.217,350,505),ax=R-w/2-20,ay=B-86;
+ cta('start',ax,ay,w,129,'藏进机器');
+ roundTool('mute',R-61,T+58,49);
+ cta('reel',R-342,T+60,312,79,'店里传闻',false);
+ label('V8',L+9,B-8,24,'white',850,'left',113,ink,4);
+ const room=ax-w/2-L-46,tw=Math.min(274,room/4);
+ for(let [i,id,title] of [[0,'listen','角色对白'],[1,'fxroom','音效试听'],[2,'duel','弹簧挑战'],[3,'story','故事模式']]){
+  const x=L+tw*(i+.5),y=B-78;
+  slant(x,y,tw-20,87,'#112e4aeb',33,-.09,'#e2faff',4);
+  label(title,x,y,36,'white',870,'center',tw-44);target(id,x,y,tw-5,107,title)
+ }
+}
+
+document.title='捣蛋盲盒机 · V8 · 只差一只鸭';
 function command(k){
+ if(k==='reel'){reelOpen=true;reelPage=0;return}
+ if(reelOpen){
+  if(k==='close')reelOpen=false;
+  if(k==='older')reelPage=Math.max(0,reelPage-1);
+  if(k==='newer')reelPage=Math.min(Math.ceil(Object.keys(lampNotes).length/6)-1,reelPage+1);
+  return
+ }
+ if(S.gold&&['light','knock','back','feed','bulb','wall'].includes(k)){
+  lampInput(k==='bulb'?'light':k==='wall'?'knock':k);return
+ }
+ if(k==='restart'||k==='start'&&(S.mode==='title'||S.gold)){lampStart();return}
  if(k==='effects'){toggleEffects();return}
  if(k==='fxroom'||k.startsWith('demoFx')){
   if(k==='fxroom'){effectsRoom=true;fxPlaying='';return}
@@ -7622,7 +8516,7 @@ function command(k){
  if(k==='home'){album=false;home();return}
  if(paused)resume();
  album=false;
- if(k==='duel'||k==='start'&&(S.mode==='title'||S.duel)){duelStart();return}
+ if(k==='duel'||k==='start'&&S.duel){duelStart();return}
  if(k==='story'||k==='start'){start();return}
  if(k==='retry'){if(S.duel)duelStart();else retry()}
  if(k==='last')loadChapter(3,S.stamps||collected,0);
@@ -7637,6 +8531,12 @@ const actionKeys=['jump','grab','left','right'];
 cv.addEventListener('pointerdown',e=>{
  if(portrait||e.button!==0)return;
  e.preventDefault();if(!S.regrip)unlock();let k=pick(e);
+ if(k==='package'&&S.gold&&running()&&!paused&&S.phase==='visit'){
+  cv.setPointerCapture(e.pointerId);
+  const b=cv.getBoundingClientRect();
+  S.drag={id:e.pointerId,x:(e.clientX-b.left)*W/b.width,q:S.box,moved:false};
+  S.dir=0;S.auto=false;S.autoTravel=false;sound('fxGrab',.58);return
+ }
  if(!k&&S.duel&&running()&&!paused&&!album&&e.clientY>cv.clientHeight*.17)k='grab';
  if(!k)return;
 
@@ -7645,23 +8545,39 @@ cv.addEventListener('pointerdown',e=>{
  else {buttons=[];command(k)}
 });
 cv.addEventListener('pointermove',e=>{
+ if(S.gold&&S.drag?.id===e.pointerId&&!paused){
+  const b=cv.getBoundingClientRect(),d=(e.clientX-b.left)*W/b.width-S.drag.x;
+  if(Math.abs(d)>12)S.drag.moved=true;
+  if(S.drag.moved)goldPosition(S.drag.q+d/(575*goldCamera.z));return
+ }
  let k=pick(e);if(e.pointerType==='mouse')cv.style.cursor=k?'pointer':'default';
  if(!cv.hasPointerCapture(e.pointerId))return;
  if(['left','right'].includes(active.get(e.pointerId))&&['left','right'].includes(k))put(e.pointerId,k)
 });
-for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,e=>release(e.pointerId));
+for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,e=>{
+ if(S.gold&&S.drag?.id===e.pointerId){
+  const tap=!S.drag.moved&&event==='pointerup';
+  S.drag=null;if(tap&&!paused)lampInput('feed')
+ }
+ release(e.pointerId)
+});
 window.addEventListener('contextmenu',e=>e.preventDefault());
 const bindings={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyJ:'grab',KeyE:'grab'};
 window.addEventListener('keydown',e=>{
  const k=e.code;if(!(bindings[k]||['Escape','KeyP','KeyM','Enter','KeyR','KeyH'].includes(k))||e.metaKey||e.ctrlKey||e.altKey)return;
  e.preventDefault();if(e.repeat||portrait)return;if(!S.regrip)unlock();
+ if(reelOpen){if(k==='Escape'||k==='KeyP'||k==='Enter')command('close');return}
+ if(S.gold&&running()&&!paused&&bindings[k]){
+  const key=({left:'back',right:'feed',jump:'knock',grab:'light'})[bindings[k]];
+  lampInput(key);return
+ }
  if(k==='KeyM')return command('mute');
  if(k==='Escape'||k==='KeyP'){if(album||booth||effectsRoom||paused)command('close');else suspend();return}
  if(k==='KeyH')return command('toggle');
  if(k==='Enter'){
   if(booth||effectsRoom)command('close');else if(paused)resume();else if(album)album=false;else if(S.mode==='title'||S.mode==='result')command('start');return
  }
- if(k==='KeyR'&&S.mode==='play')return command('retry');
+ if(k==='KeyR'&&S.mode==='play')return command(S.gold?'restart':'retry');
  if(bindings[k]&&!paused&&S.mode==='play')put(k,bindings[k]);
 });
 window.addEventListener('keyup',e=>release(e.code));
@@ -7688,7 +8604,8 @@ function paint(dt){
  if(portrait)return;setDpr();buttons=[];c.lineCap='round';c.lineJoin='round';
  if(effectsRoom){soundShelf();return}
  if(booth){voiceRoom();return}
- if(S.mode==='title')coverScreen();
+ if(S.mode==='title')lampTitle();
+ else if(S.gold){if(S.mode==='result')lampReport();else {lampStage();lampControls(S)}}
  else if(S.duel){if(S.mode==='result')duelReport();else duelView()}
  else{
   if(S.mode==='result'){
@@ -7696,7 +8613,8 @@ function paint(dt){
    BoxWorld.draw(c,clockTime,{scene:'shop'});c.restore();resultPanel()
   }else {renderScene(dt);playOverlay()}
  }
- if(paused){buttons=[];pausePanel()}
+ if(paused){buttons=[];if(S.gold)lampPause();else pausePanel()}
+ if(reelOpen){buttons=[];lampReel();return}
  if(album){buttons=[];albumPanel()}
 }
 let last=0;
