@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-Hans"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#153947"><title>捣蛋盲盒机 · V8 · 只差一只鸭</title>
-<meta name="description" content="你藏在机器里，搭子只差一只小黄鸭。嘘，他掏手机了。">
+<meta name="theme-color" content="#153947"><title>捣蛋盲盒机 · V9 · 盒子长脚了</title>
+<meta name="description" content="缩成迷你捣蛋鬼，钻进盲盒，趁搭子伸手时溜走。">
 <link rel="icon" href="data:,">
 <style>
 html,body{margin:0;width:100%;height:100%;overscroll-behavior:none;overflow:hidden;background:#123847;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
@@ -12,13 +12,13 @@ canvas{display:block;width:100%;height:100%;outline:none;cursor:default;touch-ac
 #audioHint:empty{display:none}
 #rotate{display:none} @media(orientation:portrait){#rotate{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;position:fixed;inset:0;font-weight:bold;font-size:19px;background:radial-gradient(ellipse at top,#297789,#063145)}#rotate b{font-size:32px;color:#ffde59;margin:25px}#rotate:before{content:"↻";border:6px solid white;border-radius:22px;width:118px;height:60px;color:#ffde59;font:700 50px/60px sans-serif;transform:rotate(-15deg)}}
 </style></head><body>
-<canvas aria-label="捣蛋盲盒机。横屏游戏。回车开始，A 收回，D 送盒，再按停住，空格敲机壳，J 开关金灯。Esc 暂停，M 切换声音。" tabindex="0"></canvas>
+<canvas aria-label="捣蛋盲盒机。横屏游戏。回车开始，A D 移动，空格跳跃，J 翻滚，K 藏进盒子或蹦出。Esc 暂停，M 切换声音。" tabindex="0"></canvas>
 <div id="loading" style="position:fixed;inset:0;display:grid;place-items:center;font-weight:bold;color:#fff9ba;background:#1a82b8">盲盒店开门啦…</div><div id="safe"></div><div id="rotate"><b>捣蛋盲盒机</b>把屏幕横过来，藏进机器，等顾客上钩！</div>
 <div id="audioHint" role="status"></div>
 <script>
 // Even a previously cached launcher should pick up the current release.
 (async () => {
-  let id = '0cbf0953f85027922930ce749991dcf1b589d8d7ea72d124a3d7fc2fe93557bd';
+  let id = '7b5757c3d3f06ce257847404c2bfe449a55025e50d9f2149b91322e8413e8164';
   try {
     const version = await Promise.race([
       fetch('./version.json?t=' + Date.now(), {cache:'no-store'}).then(r => r.json()),
