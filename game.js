@@ -5700,6 +5700,7 @@ function step(dt){
  clockTime+=dt;S.time+=dt;S.st+=dt;S.dt=dt;
  if(speech){speech.time+=dt;speech.left-=dt;if(speech.left<=0)speech=null}
  if(!running())return;
+ if(S.weigh){weighTick(dt);return}
  if(S.mini){miniTick(dt);return}
  if(S.gold){lampTick(dt);return}
  if(S.duel){duelTick(dt);return}
@@ -6124,6 +6125,7 @@ function acting(id,opt){
 
 // Customer choreography is a pure function of the opening clock. All hand
 // targets are in world coordinates so the same rig works during a camera push.
+let counterToy;
 const customerAtCounter=(()=>{
 function foilBag(x,y,squeeze,opening,tilt,t,behind){
  const side=Packet.side,f=clamp(opening),top=-162+29*squeeze;
@@ -6245,6 +6247,7 @@ function foilBag(x,y,squeeze,opening,tilt,t,behind){
    },.25*q+fall)
   })
  }
+ counterToy=toy;
  return function customerAtCounter(id,boxX,feetY,seconds,options={}){
   const t=seconds,time=clockTime,box=options.box!==false,opening=box&&t>=0;
   const phase=(a,b)=>opening?ease((t-a)/(b-a)):0;
@@ -7042,7 +7045,8 @@ function rushDraw(a){
   const k=1+d.squash-stretch, w=d.w*232/160*clamp(.16+d.age*11);
   local(d.x,d.y+d.r*(1-1/k),()=>{
    c.scale(k,1/k);
-   c.drawImage(flock.sprites[d.dir>0?1:0],-w*.5,-w*.5,w,w);
+   if(a.weigh&&a.items[a.chosen]==='heart')counterToy('heart',0,0,w*.68,clockTime,0);
+   else c.drawImage(flock.sprites[d.dir>0?1:0],-w*.5,-w*.5,w,w);
   },d.roll+d.vx*.00031)
  }
 }
@@ -8397,7 +8401,11 @@ function lampControls(a){
 }
 function lampPause(){
  const x=W/2;sheet('先躲一会儿',Math.min(W-64,1268),913);roundTool('close',x+Math.min(W*.4,530),152,43);
- if(S.mini){
+ if(S.weigh){
+  label('你重 13 克。站哪边，哪边就变重。',x,280,40,ink,890,'center',W-123);
+  label(touch?'用轮盘跑，或点盒子上秤。点第二次就回来。':'A D 左右跑    空格 跳    J 翻滚    K 藏进盒子',x,345,33,'#345b72',820,'center',W-137);
+  label('看他的手。等他真按下去再跑，被他捉住就等他贴耳朵。',x,401,30,'#3b6682',755,'center',W-126)
+ }else if(S.mini){
   label('踩进盒子。等他伸手，往回溜，或者让他拆。',x,280,39,ink,880,'center',W-148);
   label(touch?'左手推轮盘移动，右手跳跃、翻滚。点盒子藏进去。':'A D 左右跑    空格 跳跃    J 翻滚    K 藏进盒子或蹦出',x,350,33,'#345b72',780,'center',W-140);
   label('他拿稳以后，左右晃盒子。等他捏起银袋再跳！',x,401,31,'#3b6682',740,'center',W-140)
@@ -8456,31 +8464,33 @@ function lampReel(){
 function lampTitle(){
  const t=clockTime,f=t%6.7,z=Math.min(W/2320,1.04);
  const lit=ease((f-1.07)/.32)*(1-ease((f-3.43)/.2));
- const up=ease((f-1.99)/.53)*(1-ease((f-5.35)/.49)),flinch=sin(PI*clamp((f-3.51)/.78));
+
  c.fillStyle='#143b53';c.fillRect(0,0,W,H);
  c.save();c.translate(W/2-1175*z,482-463*z);c.scale(z,z);
- lampBackdrop(lit);
- const walk=sin(t*9.5),bx=1337-275*ease((f-3.19)/.63)*(1-ease((f-4.39)/1.41));
- const pop=(1-ease((f-1.58)/.71))+ease((f-5.84)/.71);
- const foot=801-Math.abs(walk)*8;
- for(const d of [-1,1])oval(bx+44*d+walk*14,804-d*7*walk,22,12,'#fff8e8','#8c6779',2);
- Packet.draw(c,bx,foot,miniWidth,{open:pop,front:false,glow:true});
- actor('me',bx-84*pop,foot-29-166*pop-83*sin(PI*pop),miniSize,{face:1,pose:'wave',jump:true,lean:.12,mood:'happy',emote:'delight',gazeX:1,gazeY:-.67});
- Packet.draw(c,bx,foot,miniWidth,{open:pop,front:true,glow:true});
- if(pop<.28)miniPeek(bx,foot-83,53,1-pop/.28);
- if(pop>.6)popMarks(bx-187,foot-317);
- actor('pal',1909,835-49*lit,460,{face:-1,mood:lit?'wow':'happy',emote:flinch>.1?'wince':up>.6?'suspicious':'hope',
-  lean:.11*flinch-.06,hand:[1682,674-178*up],gazeX:-1,gazeY:-.4});
- lampTrim(lit);
- if(up>.04)goldPhone(1627,709-230*up,1.15*up,-.11,up>.83,lit,t);
- if(up<.3)wantBubble({guest:challengers[0]},1649,290,clamp(1-4*up));
- if(flinch>.1)popMarks(2059,379);
+ lampBackdrop(lit);lampTrim(lit);
+ const q=ease((f-.99)/.64)*(1-ease((f-4.4)/.59));
+ const sway=sin(PI*q);
+ const mock={items:['heart','duck'],hover:q>.5?0:1,pressed:false};
+
+ for(let j=0;j<2;j++){
+  const x=731+j*332,y=684+(j?0:q*32);
+  drawWeightPlate(x,y,j,j?82:76+13*q,mock.hover===j,Number(!j)*q,false);
+  scaleBox(mock,j,x,y)
+ }
+ actor('me',mix(897,731,q),mix(666,542,q)-155*sway,miniSize,{face:q>.71?1:-1,pose:'wave',jump:true,mood:'happy',emote:'delight',gazeX:1,gazeY:-.5});
+ const gx=1889-128*q;
+ actor('pal',gx,821,447,{face:-1,mood:q>.38?'wow':'happy',emote:q>.6?'suspicious':'hope',pose:'point',
+  lean:-.09-.07*q,hand:[gx-281,649],gazeX:-1,gazeY:.23});
+ for(let i=0;i<3;i++)counterToy('heart',1324+i*99,754,104,t+i,0);
+ wantBubble({guest:challengers[0]},2076,294,.97);
+ if(sway>.27)popMarks(gx-177,350);
  c.restore();logo();
  const w=clamp(W*.217,350,505),ax=R-w/2-20,ay=B-86;
- cta('start',ax,ay,w,129,'变身迷你蛋');
+ cta('start',ax,ay,w,129,'最后两盒');
  roundTool('mute',R-61,T+58,49);
  cta('reel',R-342,T+60,312,79,'店里传闻',false);
- label('V9',L+9,B-8,24,'white',850,'left',113,ink,4);
+ cta('mini',R-670,T+60,286,79,'迷你逃跑',false);
+ label('V10',L+9,B-8,24,'white',850,'left',113,ink,4);
  const room=ax-w/2-L-46,tw=Math.min(274,room/5);
  for(let [i,id,title] of [[0,'listen','角色对白'],[1,'fxroom','音效试听'],[2,'duel','弹簧挑战'],[3,'story','故事模式'],[4,'lamp','金灯奇遇']]){
   const x=L+tw*(i+.5),y=B-78;
@@ -8627,7 +8637,7 @@ function drawMiniPad(a){
   label(txt,x,y,27,col,880,'center',w-11)
  }
  if(!touch){hint(p.jump,'空格',white);hint(p.roll,'J',yellow)}
- hint(p.hide,(touch?'':'K ')+(a.hidden?'跳出':'躲藏'),hot?yellow:white);
+ hint(p.hide,(touch?'':'K ')+(a.weigh&&a.wrong&&!a.showOther?'送盒':a.hidden?'跳出':'躲藏'),hot?yellow:white);
  c.restore()
 }
 
@@ -8642,7 +8652,7 @@ const miniEnds={
   trip:['脚底抹油','他连扑了好几次，终于坐到了地上。','下次让他抓到，再从盒子里蹦出来。']
 };
 let miniPhoto=null,miniWitness=null;
-function miniStart(){
+function miniStart(weighing=false){
  quiet();kill();stopMusic();album=false;reelOpen=false;paused=false;resetKeys();unlock(true);
  miniPhoto=miniWitness=null;
  P={x:534,y:miniFloor,vx:0,vy:0,dir:1,ground:true,run:0,grip:false};
@@ -8653,7 +8663,7 @@ function miniStart(){
    openAge:-1,nextFx:0,btime:0,bmax:0,rank:0,stir:0,charge:0,slips:0,
    hops:0,album:1,friend:0,alert:0,done:'',ducks:[],dust:[],squish:0,
    queuedJump:0,glint:0,step:0,tip:0};
- say('palWish');sound('fxWhirr',.43);sound('fxPop',.56,1.26);startMusic()
+ say('palWish',weighing?2.64:0);sound('fxWhirr',.43);sound('fxPop',.56,1.26);startMusic()
 }
 function miniAxis(){
  return clamp(Number(down('right'))-Number(down('left'))+(Math.abs(S.stickX)<.11?0:S.stickX),-1,1)
@@ -8680,6 +8690,7 @@ function miniTouchDown(e){
   }else miniAct(k);
   return true
  }
+ if(a.weigh)return weighPoint(x,y);
  // The box itself and the player are also valid targets for a mouse or one thumb.
  const v=miniCamera(a),wx=(x-v.x)/v.z,wy=(y-v.y)/v.z;
  if(Math.abs(wx-a.bx)<126&&Math.abs(wy-a.by+89)<151){miniAct('hide');return true}
@@ -8717,6 +8728,7 @@ function miniLeap(){
 function miniAct(k){
  const a=S;
  if(!a.mini||paused||a.mode!=='play')return;
+ if(a.weigh){weighAction(k);return}
  if(a.phase==='open'){
   if(a.hidden){
    if(k==='roll'&&a.openAge<3.6){miniStir(1);a.rollCD=.29;return}
@@ -9110,7 +9122,8 @@ function miniHud(a){
 
  }else if(a.ducks.length&&a.phase==='party'&&a.st<3.12){
   const p=pad.jump;roundTool('duckhop',p.x,p.y,64);
-  oval(p.x,p.y,62,62,'#125286');Duckling.draw(c,p.x,p.y-4,82,clockTime,{turn:.1,bob:.2});
+  oval(p.x,p.y,62,62,'#125286');if(a.weigh&&a.items[a.chosen]==='heart')counterToy('heart',p.x,p.y-4,79,clockTime,0);
+  else Duckling.draw(c,p.x,p.y-4,82,clockTime,{turn:.1,bob:.2});
   bold('再弹一次',p.x,p.y+71,30,'white',183,ink,5)
  }
  roundTool('pause',R-57,T+60,45);roundTool('mute',R-171,T+60,45);
@@ -9148,7 +9161,622 @@ function miniReport(){
  cta('start',x+237*s,861,472*s,114,'再来一盒')
 }
 
-document.title='捣蛋盲盒机 · V9 · 盒子长脚了';
+// The platform moves with the load. The display and the feet stay bolted to the cabinet.
+function drawWeightPlate(x,y,side,grams,active,press,alarm){
+ const load=clamp(press||0),hot=alarm&&sin(clockTime*16)>.02;
+ const ink='#0a273e',rim=hot?'#ff5260':active?'#ffbd26':'#32c8d7';
+ const shine=hot?'#ffcab2':active?'#fff398':'#b8fbff';
+ const edge=hot?'#a02138':active?'#c26a19':'#137392';
+ const top=y+22;
+ local(x,0,()=>{
+  oval(0,849,158,10,'#0424397a');
+  // Polished coils over two short telescoping guides. The rear turns are in shade.
+  for(const dir of [-1,1]){
+   const u=dir*86,h=Math.max(15,780-top),step=h/3,r=28+4*load;
+   rounded(u-16,top-4,32,h+8,6,'#4a778f',ink,4);
+   rounded(u-9,top-4,8,h+8,4,'#a9ceda');
+   for(let i=0;i<3;i++){
+    const v=top+i*step;
+    path([[u+r,v-.5*step],[u-r,v]],null,ink,11,false);
+    path([[u+r,v-.5*step],[u-r,v]],null,'#406080',6,false)
+   }
+   for(let i=0;i<3;i++){
+    const v=top+i*step;
+    const strip=[[u-r,v],[u-r+6,v+2],[u+r-6,v+step*.5-2],[u+r,v+step*.5]];
+    path(strip,null,ink,12,false);
+    path(strip,null,'#96c4d3',8,false);
+    path([[u-r+5,v-1],[u+5,v+step*.28-1]],null,'#efffff',4,false)
+   }
+   rounded(u-35,773,70,11,5,'#426782',ink,3)
+  }
+  // Keep the illuminated lip level so the carton and feet meet the same surface.
+  rounded(-148,y+9,296,20,8,edge,ink,5);
+  rounded(-156,y,312,20,10,gradient(y,20,'#fff',shine,rim),ink,5);
+  rounded(-145,y+3,290,5,2,'#ffffffbc');
+  for(const d of [-1,1]){
+   rounded(d*113-28,y+11,56,5,2,edge);
+   if(active||hot){
+    const q=3*sin(clockTime*7);
+    path([[d*(145+q),y+41],[d*(131+q),y+51],[d*(145+q),y+61]],null,ink,12,false);
+    path([[d*(145+q),y+41],[d*(131+q),y+51],[d*(145+q),y+61]],null,shine,6,false)
+   }
+  }
+  rounded(-155,771,310,79,19,gradient(771,79,shine,rim,edge),ink,6);
+  rounded(-146,776,292,64,15,null,shine,3);
+  rounded(-138,781,61,56,13,gradient(781,56,shine,rim),edge,3);
+  label(side?'B':'A',-108,811,46,ink,1000,'center',48);
+  rounded(-67,779,207,62,13,'#0d253a',edge,3);
+  rounded(-61,784,195,51,9,gradient(784,51,'#071d30','#10334b'));
+  // Set the unit separately so the baseline stays fixed on a change of weight.
+  label(String(Math.round(grams)),18,812,56,hot?'#ff897d':active?'#ffed75':'#e6fdff',950,'center',122);
+  label('g',98,815,36,shine,880,'center',32);
+  oval(128,789,4,4,hot?'#ff484d':rim);
+  if(active||hot)rounded(-102,842,204,4,2,shine)
+ })
+}
+
+// y is the lower end of the rubber pads. Their inside edges move from ±130 to ±87.
+function drawWeightClaw(x,y,close,alarm){
+ const q=clamp(close||0),gap=130-43*q;
+ const ink='#11283f',hot=alarm&&sin(clockTime*16)>.02;
+ const shell=hot?'#fc5261':'#ffad26',light=hot?'#ffbfa7':'#ffea85';
+ const steel=(v,h)=>gradient(v,h,'#f8ffff','#b2cde4','#6994af');
+ local(x,y,()=>{
+  const rise=y-60;
+  if(rise>174){
+   rounded(-15,-rise,30,rise-172,6,'#7ca0b6',ink,5);
+   rounded(-9,-rise,7,rise-172,3,'#f2ffff');
+   rounded(7,-rise,5,rise-172,2,'#436a8c');
+   const sleeve=Math.max(8,(rise-184)*.44);
+   rounded(-24,-rise,48,sleeve,7,'#34536d',ink,5);
+   rounded(-17,-rise,7,sleeve,4,'#7fabc7');
+   rounded(-27,-rise+sleeve-6,54,13,6,steel(-rise+sleeve-6,13),ink,4)
+  }
+  for(const d of [-1,1]){
+   c.save();c.scale(d,1);
+   const joint=gap+18+14*q,elbow=-119+11*q;
+   // A bowed hose follows each hinge without crossing the opening.
+   c.beginPath();c.moveTo(42,-178);
+   c.bezierCurveTo(100,-201,joint+45,-148,joint+6,elbow);
+   c.strokeStyle=ink;c.lineWidth=12;c.stroke();
+   c.strokeStyle='#51758a';c.lineWidth=5;c.stroke();
+   const arm=[[37,-171],[joint-24,elbow-32],[joint,elbow],[gap+13,-37]];
+   path(arm,null,ink,31,false);
+   path(arm,null,steel(-184,158),21,false);
+   path([[46,-175],[joint-22,elbow-36]],null,'#fff',4,false);
+   path([[joint-5,elbow+7],[gap+9,-50]],null,'#ddfaff',4,false);
+   oval(joint,elbow,21,21,ink);
+   oval(joint,elbow,16,16,gradient(elbow-16,32,light,shell));
+   oval(joint,elbow,7,7,'#355774',ink,2);
+   oval(joint-2,elbow-2,3,3,'#d2faff');
+   rounded(gap+2,-68,27,65,10,gradient(-68,65,light,shell,'#d97926'),ink,5);
+   rounded(gap,-61,12,60,5,'#34506a',ink,3);
+   for(let i=0;i<4;i++)rounded(gap+1,-53+12*i,9,4,2,'#9bbbbd');
+   rounded(gap+17,-59,5,31,2,'#fff3c8');
+   c.restore()
+  }
+  rounded(-35,-210,70,35,12,steel(-210,35),ink,5);
+  rounded(-64,-193,128,54,20,gradient(-193,54,light,shell,'#cb6529'),ink,6);
+  rounded(-48,-188,96,6,3,'#fff8d8');
+  rounded(-45,-177,90,27,12,ink);
+  for(let i=-1;i<=1;i++){
+   const lit=hot?'#ff554c':i<=Math.round(2*q)-1?'#88ffe0':'#43657a';
+   rounded(i*24-9,-170,18,13,5,lit)
+  }
+ })
+}
+
+// The contents of the two cartons are fixed for a visit. Only contact with the
+// spring plate changes the reading. A tap moves the same body as the stick.
+const weighX=[475,930], weighCentre=702, weighLetter=i=>i?'B':'A';
+const weighStories={
+ spare:['第四个了','他还不知道，剩下那盒就是小黄鸭。','等他撕开盒盖，踩下另一边的秤。'],
+ trade:['幸好换了','他发现隔壁更沉，临时跟朋友换了。','下一回，等他撕开封条再动隔壁那盒。'],
+ clean:['最后一格','这一次，他选对了。','下一局，给爱心那边加点重量。'],
+ double:['我刚放下的那盒！','第四颗爱心。小黄鸭在朋友手里。','再来一次，他可要防着你了。'],
+ bait:['他根本没按','他等你挪开，又看了一眼秤。','看按钮。手指悬着时，别急着跑。'],
+ catch:['连你一起打包','他掂了掂盒子，把你也抖了出来。','听见咔哒再溜，别等爪子合上。'],
+ bounce:['耳朵贴这么近？','他想把你摇出来，你先跳了出来。','下次偷偷溜走，看朋友那盒。'],
+ bluff:['还是上当了','他假装按了一次，结果还是第四颗心。','他放回去的那盒，偏偏就中了。']
+};
+let weighPhoto=null;
+function weighStart(again=false){
+ const wary=again&&(S.changes>0||S.caught||S.chosen===S.heart),round=again?S.round+1:1;
+ const heart=round%2?0:1;
+ miniStart(true);
+ weighPhoto=null;
+ Object.assign(S,{weigh:true,phase:'weigh',round,wary,heart,duckSide:1-heart,items:heart?['duck','heart']:['heart','duck'],
+  base:heart?[82,76]:[76,82],load:-1,grams:heart?[82,76]:[76,82],spring:[0,0],dv:[0,0],
+  chosen:1-heart,hover:1-heart,changes:0,seenAt:0,sample:1-heart,settle:0,pressed:false,
+  clawX:weighX[1-heart],clawY:318,jaws:0,hand:1-heart,grip:0,aim:null,entered:false,
+  played:false,fake:false,fooled:false,warn:false,caught:false,slipped:false,showOther:false,
+  friendAge:0,extra:0,wiggle:0,rollAngle:0,bodyRise:0,watch:0,eye:0,tip:0});
+ P.x=weighCentre;P.y=702;P.dir=-1;
+ weighSay(wary?'再来。这回我自己挑。':'千万别又是爱心。',2.25)
+}
+function weighSay(text,d=1.76,who='pal'){
+ bubbleGold(text,d,who,3)
+}
+function plateY(a,i){return 689+a.spring[i]*36}
+function weighNearest(x){return x<weighCentre?0:1}
+function weighSide(x){const i=weighNearest(x);return Math.abs(weighX[i]-x)<=147?i:-1}
+function weighFree(a){return ['weigh','feint','locked'].includes(a.phase)}
+function weighSecond(a){return a.phase==='open'&&a.wrong&&!a.showOther&&a.openAge<6.92}
+function weighPoint(x,y){
+ const a=S,v=weighCam(a),wx=(x-v.x)/v.z,wy=(y-v.y)/v.z;
+ if(weighSecond(a)&&Math.abs(wx-weighX[a.duckSide])<189&&wy>290&&wy<887){a.aim=weighX[a.duckSide];return true}
+ if(weighFree(a)&&wx>=296&&wx<1114&&wy>=310&&wy<889){
+  const i=weighSide(wx);a.hidden=false;
+  a.stow=null;a.aim=i<0||a.load===i?weighCentre:weighX[i];a.played=true;
+  return true
+ }
+ if(a.caught&&a.phase==='listen'&&Math.abs(wx-1455)<240){weighAction('jump');return true}
+ return false
+}
+function weighAction(k){
+ const a=S;if(!running()||paused)return;
+ if(a.phase==='listen'){
+  if(a.st>1.08&&a.st<2.56){weighSurprise(true);return}
+  if(a.jerk<=0){
+   a.wiggle++;a.jerk=.42;a.shock=4;sound('fxRattle',.62);
+   if(a.wiggle===1)weighSay('别急，我还没摇呢。',1.04)
+  }
+  return
+ }
+ if(a.phase==='outcome'&&a.ducks.length){rushBounce(a);sound('fxBoing',.58);return}
+ if(!weighFree(a)&&!weighSecond(a))return;
+ if(weighSecond(a)&&k==='hide'){a.aim=weighX[a.duckSide];return}
+ a.played=true;
+ const dir=miniAxis();
+ if(k==='hide'){
+  if(a.hidden){
+   a.hidden=false;a.aim=weighCentre;a.stow=null;a.justHid=.22;sound('fxFold',.61)
+  }else{
+   const i=a.load<0?(dir?Number(dir>0):a.heart):a.load;
+   a.aim=weighX[i];a.stow=i;a.justHid=.22;
+   if(a.load>=0){a.hidden=true;a.stow=null;sound('fxPouch',.57)}
+  }
+  return
+ }
+ if(k==='jump'&&P.ground){
+  a.hidden=false;a.stow=null;
+  P.ground=false;a.jumpFlash=.2;P.vy=-947;
+  if(!dir&&a.phase==='locked'&&a.load===a.chosen)a.aim=weighCentre;
+  sound('fxJump',.75);miniDust(P.x,P.y,4,.5)
+ }
+ if(k==='roll'&&!a.rollCD){
+  a.hidden=false;a.stow=null;a.rolling=.30;a.rollCD=.74;
+  a.rollDir=dir?Math.sign(dir):weighSecond(a)?(a.duckSide?1:-1):a.load>=0?(a.load? -1:1):a.heart?1:-1;
+  a.aim=weighSecond(a)?weighX[a.duckSide]:a.load>=0?weighCentre:weighX[a.rollDir>0?1:0];
+  sound('fxWhoosh',.77);miniDust(P.x,P.y,6,.66)
+ }
+}
+function weighBody(a,dt){
+ const axis=miniAxis();
+ if(Math.abs(axis)>.05){a.played=true;a.aim=null;a.hidden=false;a.stow=null}
+ let dx=a.aim==null?axis:clamp((a.aim-P.x)/40,-1,1);
+ const speed=a.rolling?1270:804;
+ const prev=P.x;P.vx+=clamp(speed*dx-P.vx,-dt*9450,dt*9450);
+ P.x=clamp(P.x+P.vx*dt,375,1033);
+ if(a.aim!=null&&(Math.abs(P.x-a.aim)<2||(P.x-a.aim)*(prev-a.aim)<0)){
+  P.x=a.aim;a.aim=null;P.vx=0
+ }
+ if(Math.abs(P.vx)>5)P.dir=Math.sign(P.vx);
+ P.run=clamp(Math.abs(P.x-prev)/(dt*634||1));a.step+=Math.abs(P.x-prev)*.023;
+ const side=weighSide(P.x),i=weighNearest(P.x);
+ const onLid=a.phase==='open'&&i===a.chosen?0:ease((190-Math.abs(P.x-weighX[i]))/96);
+ const floor=mix(699,plateY(a,i)-170,onLid);
+ if(P.ground){P.y=floor;P.vy=0}
+ else{
+  P.vy+=dt*2480;P.y+=dt*P.vy;
+  if(P.y>=floor&&P.vy>0){P.y=floor;P.ground=true;P.vy=0;a.land=.16;sound('fxLand',.57);miniDust(P.x,P.y,4,.45)}
+ }
+ const load=P.ground&&!(a.phase==='open'&&side===a.chosen)?side:-1;
+ if(load!==a.load){
+  if(load>=0){a.dv[load]+=5.6;sound(load?'fxRight':'fxLeft',.61);a.puff=.34}
+  else sound('fxFake',.48);
+  a.load=load
+ }
+ if(load>=0&&a.stow===load&&Math.abs(P.x-weighX[load])<22){
+  a.stow=null;a.hidden=true;sound('fxPouch',.54)
+ }
+ a.canHide=load>=0;
+}
+function weighRead(a,dt){
+ for(const i of [0,1]){
+  const has=a.load===i?1:0;
+  a.dv[i]+=((has-a.spring[i])*228-a.dv[i]*20)*dt;a.spring[i]+=a.dv[i]*dt;
+  a.grams[i]=a.base[i]+Math.round(13*clamp(a.spring[i],0,1.10))
+ }
+ const sample=Number(a.grams[1]>a.grams[0]);
+ if(a.grams[0]===a.grams[1])return;
+ if(a.sample!==sample){a.sample=sample;a.settle=0}
+ else a.settle+=dt;
+ if(a.phase!=='weigh'||a.settle<.17||a.hover===sample)return;
+ a.hover=sample;a.changes++;a.seenAt=a.time;a.eye=.64;
+ sound('fxTap',.58);weighSay(a.changes===1?'哎？怎么这盒更沉了？':a.changes===2?'两盒还能换着长肉？':'你再动一下试试。',1.43)
+}
+function weighLock(a){
+ a.chosen=a.hover;a.pressed=true;a.grip=1;a.shock=3;
+ miniStageChange('locked');sound('fxStamp',.77);sound('fxWhirr',.5);
+ weighSay('就拿 '+weighLetter(a.chosen)+' 了！',1.04)
+}
+function weighDecision(a,dt){
+ const t=a.st;
+ if(a.phase==='weigh'){
+  if(t>2.26&&!a.warn){a.warn=true;if(!a.changes)weighSay('他们都说，沉的是鸭子。',2.48)}
+  if(t>(a.played?4.82:6.12)&&(a.time-a.seenAt>.88||t>8.55)){
+   if(a.changes>=2||a.wary&&a.changes>0){
+    a.fake=true;a.bait=a.hover;miniStageChange('feint');weighSay('就这盒！',.96);
+    miniLine('pal4')
+   }else weighLock(a)
+  }
+ }else if(a.phase==='feint'){
+  if(t>1.12&&!a.recheck){
+   a.recheck=true;a.eye=.77;
+   weighSay('嘿，我还没按呢。',1.27);
+   sound('fxFake',.68)
+  }
+  if(t>1.2&&a.settle>.1&&a.sample!==a.hover){a.hover=a.sample;a.fooled=true;a.changes++;sound('fxTap',.55)}
+  if(t>=2.49)weighLock(a)
+ }else if(a.phase==='locked'){
+  if(t>1.36){
+   a.caught=Math.abs(P.x-weighX[a.chosen])<141;
+   a.slipped=!a.caught&&a.chosen===a.heart;
+   if(a.caught){
+    a.hidden=true;P.x=weighX[a.chosen];a.shock=8;sound('fxGrab',.88);
+    weighSay('咦？里面还有动静。',1.45)
+   }else{
+    sound('fxGrab',.64);
+    if(a.slipped)weighSay('这次总该是鸭子了吧？',1.65)
+   }
+   a.grip=0;a.load=-1;a.aim=null;a.hidden=a.caught;a.stow=null;P.vx=P.vy=0;a.jaws=1;a.canHide=false;
+   a.lastX=P.x;a.lastY=P.y;miniStageChange('carry')
+  }
+ }
+}
+function updateClaw(a,dt){
+ const target=weighX[a.hover];
+ a.hand+=clamp(a.hover-a.hand,-2.9*dt,2.9*dt);
+ const aim=clamp((target-a.clawX)*10,-1510,1510);a.clawX+=aim*dt;
+ const f=a.phase==='feint'?ease(a.st/.64)*(1-ease((a.st-.73)/.42)):0;
+ const press=a.phase==='locked'?ease(a.st/1.28):0;
+ a.clawY=322+78*f+press*344;
+ a.jaws=ease((a.st-1.1)/.26)*press;
+ a.grip=a.pressed?1:.69*f;
+ a.glow=press;
+}
+function weighCarry(a,dt){
+ const t=a.st,start=weighX[a.chosen],z=ease((t-.14)/.81);
+ a.bx=mix(start,1436,z);a.by=mix(704,809,z)-56*sin(PI*z);
+ a.clawX=start+(a.bx-start)*.22;a.clawY=664-375*ease(t/.57);a.jaws=1-ease(t/.21);
+ a.belt+=dt*519;
+ if(!a.caught){
+  const q=ease(t/.66);
+  P.x=mix(a.lastX,weighCentre,q);P.y=mix(a.lastY,705,q)-97*sin(PI*q);P.run=0;P.vx=0;P.ground=true
+ }
+ if(t>=.96){
+  a.bx=1436;a.by=809;
+  if(a.caught){
+   miniStageChange('listen');a.wiggle=0;a.jerk=0;
+   weighSay('这盒怎么这么重？',1.04);sound('fxRattle',.69)
+  }else{
+   miniStageChange('open');a.openAge=0;a.nextFx=0;
+   a.wrong=a.chosen===a.heart;
+   if(a.wrong){a.grace=.94;a.load=-1;a.extra=0;a.spring=[0,0];a.dv=[0,0]}
+   else if(!a.fooled){weighSay('你看，我就说拿重的。',1.5)}
+  }
+ }
+}
+function weighSurprise(jumped){
+ const a=S;
+ a.done=jumped?'bounce':'catch';a.hidden=false;a.shock=jumped?12:7;a.flash=.074;
+ a.glow=1;a.glint=.82;miniStageChange('outcome');
+ sound('fxPop',.83);sound(jumped?'fxBoing':'fxTumble',.74);
+ if(jumped){miniLine('pal12');weighSay('哎哟！我的耳朵！');rushBurst(a,1560,534,6)}
+ else{if(a.chosen===a.duckSide)miniLine('pal10');else if(a.wiggle>1)miniLine('pal8');else sound('fxGrab',.65);weighSay('好哇，是你在里面！',1.79)}
+ miniDust(1480,552,11,1.32)
+}
+function weighReveal(a,dt){
+ if(weighSecond(a)){
+  weighBody(a,dt);weighRead(a,dt);
+  if(a.load===a.duckSide&&a.grace>0&&a.grams[a.duckSide]>a.base[a.heart]+13){
+   // His seal is still intact. The unclaimed box has suddenly become much heavier.
+   a.trade=true;a.lastX=P.x;a.lastY=P.y;a.aim=null;a.hidden=false;a.load=-1;
+   a.grace=0;a.friendAge=0;a.showOther=false;
+   miniStageChange('trade');weighSay('等等！没拆呢，我换！',1.92);
+   sound('fxSlide',.78);return
+  }
+  if(a.load===a.duckSide&&a.grace<=0){
+   a.showOther=true;a.releasedAt=a.openAge;a.lastX=P.x;a.lastY=P.y;a.load=-1;
+   a.friendAge=0;a.aim=null;sound('fxWhirr',.56);
+  }
+  if(a.openAge>1.27&&!a.ask&&!a.showOther){
+   a.ask=true;weighSay('剩下那盒，我拿咯？',1.75,'mint')
+  }
+ }
+ if(a.grace>0){a.grace-=dt;return}
+ a.openAge+=dt;const t=a.openAge;
+ while(a.nextFx<packSounds.length&&t>=packSounds[a.nextFx][0]){
+  const [,k,v]=packSounds[a.nextFx++];sound(k,v)
+ }
+ if(t>3.95&&!a.first){
+  a.first=true;a.shock=5;
+  if(a.wrong){weighSay('……第四个了。',1.88);miniLine('palMiss')}
+  else{weighSay(a.fooled?'等你走了我才称的。':'终于齐了！',1.87);miniLine('palWin')}
+ }
+ if(!a.wrong){
+  if(t>6.18&&!speech){a.done=a.trade?'trade':a.fooled?'bait':'clean';weighResult(a)}
+  return
+ }
+ if(!a.showOther){
+  if(t>6.92){a.done='spare';weighResult(a)}
+  return
+ }
+ const flight=ease((t-a.releasedAt)/.56);
+ P.x=mix(a.lastX,weighCentre,flight);P.y=mix(a.lastY,701,flight)-121*sin(PI*flight);P.run=0;
+ a.friendAge+=dt;
+ if(a.friendAge>.05&&!a.friendHere){a.friendHere=true;sound('fxSlide',.58);if(t<2.14)weighSay('那剩下的归我啦。',1.33,'mint')}
+ if(a.friendAge>2.29&&!a.friendOpen){a.friendOpen=true;sound('fxSeal',.63)}
+ if(a.friendAge>3.07&&!a.friendRip){a.friendRip=true;sound('fxRip',.69)}
+ if(a.friendAge>3.46&&t>5.48&&!a.duckOut){
+  a.duckOut=true;a.duckMoment=a.friendAge;a.shock=8;a.glow=1;sound('fxPop',.8);a.extra=1;
+  weighSay('等会儿！那盒我刚放下的！',2.35);
+  miniDust(2003,436,12,1.3)
+ }
+ if(a.duckOut&&a.friendAge-a.duckMoment>2.47){a.done=a.fake?'bluff':'double';weighResult(a)}
+}
+function weighResult(a){
+ a.mode='result';a.st=0;miniOff();resetKeys();sound('fxPhoto',.54)
+}
+function weighTick(dt){
+ const a=S;
+ for(const k of ['rolling','rollCD','land','jumpFlash','justHid','btime','eye','jerk','glint','flash','puff'])
+  if(a[k]>0)a[k]=Math.max(0,a[k]-dt);
+ if(!speech&&a.nextLine){if(a.time<a.nextLine.until)say(a.nextLine.k);a.nextLine=null}
+ a.shock*=Math.exp(-dt*12);
+ if(weighFree(a)){
+  weighBody(a,dt);weighRead(a,dt);weighDecision(a,dt);if(weighFree(a))updateClaw(a,dt)
+ }else if(a.phase==='trade'){
+  const q=ease(a.st/.61);
+  P.x=mix(a.lastX,weighCentre,q);P.y=mix(a.lastY,700,q)-105*sin(PI*q);P.run=0;
+  if(a.st>1.32){
+   a.changes++;a.chosen=a.hover=a.duckSide;a.wrong=false;a.openAge=0;
+   a.nextFx=0;miniStageChange('open');sound('fxGrab',.56)
+  }
+ }else if(a.phase==='carry')weighCarry(a,dt);
+ else if(a.phase==='listen'){
+  if(a.st>.36&&!a.rock){a.rock=1;sound('fxShake',.72)}
+  if(a.st>1.1&&!a.quiet){a.quiet=true;weighSay('嘘，听一下。',1.31)}
+  if(a.st>=2.56)weighSurprise(false)
+ }else if(a.phase==='outcome'){
+  if(a.st>=3.39&&!speech)weighResult(a)
+ }else if(a.phase==='open')weighReveal(a,dt);
+ for(const p of a.dust){p.t+=dt;p.x+=dt*p.dx;p.y+=dt*p.dy;p.dy+=dt*1090}
+ a.dust=a.dust.filter(p=>p.t<p.life);
+ rushTick(a,dt)
+}
+
+// A cutaway reveals the prize only to the player. The shopper sees two readings.
+function weighCam(a){
+ const q=a.phase==='carry'?ease(a.st):weighFree(a)?0:1;
+ const z=Math.min(W/2340,1.037)*(1+q*.115);
+ return {z,x:W/2-z*(1169+q*193),y:477-z*(475+q*8)}
+}
+function scaleBox(a,i,x,y,face=true,opened=0){
+ const item=a.items[i];
+ Packet.draw(c,x,y,miniWidth,{open:opened,glow:a.hover===i&&!a.pressed});
+ if(!face)return;
+ if(a.hidden&&(a.load===i||a.caught&&i===a.chosen)){
+  miniPeek(x,y-83,55);
+  if(a.caught)return
+ }
+ const inside=a.hidden&&a.load===i;
+ local(x+(inside?68:0),y-(inside?139:84),()=>{
+  oval(0,0,58,58,'#193a56','#fff9c0',5);
+  oval(0,0,53,53,Packet.radial(1,-8,54,'#f0fffe','#81d7e2','#156a95'));
+  counterToy(item,0,0,item==='heart'?91:111,clockTime,0)
+ },0,inside?.52:1)
+}
+function scaleRoom(a){
+ storeFloor();machineBack();
+ // The weighing bay replaces the shelving in this cabinet.
+ rounded(90,94,994,781,46,gradient(106,738,'#0d3548','#126080','#063447','#092332'),'#ffca65',12);
+ rounded(111,115,952,742,37,null,'#0a263a',7);
+ c.save();c.beginPath();c.rect(121,123,938,717);c.clip();
+ for(let j=0;j<16;j++){
+  const px=135+69*j;
+  path([[px,120],[px,853]],null,'#4893a621',3,false);
+  if(j<12)path([[106,174+j*66],[1082,174+j*66]],null,'#4893a620',3,false)
+ }
+ gear(162,610,142,clockTime*.4);gear(265,412,68,-clockTime*.79);
+ gear(1017,591,91,clockTime*.25);
+ for(let i=0;i<2;i++){
+  const x=weighX[i];
+  const lit=i===a.hover;
+  if(lit&&weighFree(a)){
+   path([[x-77,208],[x+77,208],[x+193,757],[x-193,757]],gradient(235,533,'#ffec7705','#ffe85d2d','#ffd23c75'));
+   oval(x,634,200,174,Packet.radial(x,625,214,'#ffe18177','#fff5a300'))
+  }
+  rounded(x-144,185,288,7,4,'#8ccde63e')
+ }
+ c.restore();
+ // Narrow refuge between the two plates.
+ rounded(623,692,158,161,21,gradient(694,160,'#66cddb','#1d7298','#124663'),'#082d47',4);
+ rounded(625,686,157,22,9,'#8bfcfb','#114861',5);
+ for(let i=0;i<3;i++)rounded(651,728+34*i,101,13,6,'#12354c','#45a1ad',3);
+ for(let i=0;i<2;i++){
+  const x=weighX[i],removed=a.phase==='trade'||!weighFree(a)&&a.chosen===i||a.showOther&&a.friendAge>.01&&i!==a.chosen;
+  const y=removed?687:plateY(a,i);
+  drawWeightPlate(x,y,i,removed?0:a.grams[i],!removed&&i===a.hover,removed?0:a.spring[i],a.pressed&&i===a.chosen&&!removed);
+  if(!removed)scaleBox(a,i,x,y-2)
+ }
+ if(!a.caught&&!a.hidden){
+  const spin=a.rolling?PI*2*a.rollDir*(1-a.rolling/.30):0;
+  miniBody(P.x,P.y,miniSize,spin,0,true)
+ }
+ drawWeightClaw(a.clawX,a.clawY,a.jaws,a.pressed&&a.phase!=='carry');
+ rounded(124,93,938,49,15,gradient(93,46,'#72e5eb','#38869c','#124f77'),'#0d3448',7);
+ for(let i=0;i<17;i++)rounded(147+i*53,110,31,10,4,'#0f4564');
+ // Raised duplicate display stays visible while a decision is being made.
+ rounded(112,859,977,45,14,gradient(857,41,'#ffc747','#f58e1a'),'#9d5725',5);
+ const idle=weighFree(a)||a.phase==='carry';
+ if(idle){
+  const light=a.phase==='locked';
+  for(let i=0;i<2;i++){
+   const x=1321+i*148,y=757;
+   const hot=a.hover===i,press=hot?Math.min(a.grip,1):0;
+   rounded(x-66,y+15,133,40,14,gradient(y+15,39,'#447d9c','#0d415a'),'#0a3655',6);
+   rounded(x-57,y-20+21*press,114,53,15,gradient(y-7,46,hot?'#fff8a1':'#b9eef6',hot?'#f9a925':'#61b8df'),'#854d2a',4);
+   oval(x,y-22+20*press,57,18,hot?'#fff9a0':'#e2faff',hot?'#ffc446':'#227091',4);
+   label(weighLetter(i),x,y+9+19*press,39,ink,970);
+   if(light&&hot)star(x+66,y-41,19,'#fff7c3')
+  }
+  if(a.phase==='carry')scaleBox(a,a.chosen,a.bx,a.by,false)
+ }
+ if(a.phase==='carry'&&a.caught)miniPeek(a.bx,a.by-85,51);
+}
+function weighShelf(a){
+ const show=a.phase==='open'&&a.wrong;
+ const drop=a.phase==='carry'?ease(a.st):weighFree(a)?0:1;
+ const x=mix(1404,1289,drop),y=mix(436,819,drop),z=mix(.94,.72,drop);
+ if(!show&&!weighFree(a)&&a.phase!=='carry')return;
+ local(x,y,()=>{
+  rounded(-158,-14,314,47,16,gradient(-14,47,'#fff7cb','#ed9138','#b15a24'),'#84442a',5);
+  for(let j=0;j<3;j++){
+   counterToy('heart',(j-1)*97,-69,98,clockTime+j,0);
+   oval((j-1)*97,-15,37,7,'#805d555b')
+  }
+  if(!show&&drop<.16){
+   rounded(-129,12,199,52,19,'#93465b','#ffe5ce',4);
+   label('已抽中 × 3',-29,39,33,'#fff',940,'center',181)
+  }
+ },0,z)
+}
+function weighGuest(a){
+ const t=a.st,f=a.phase;
+ if(weighFree(a)||f==='carry'){
+  const q=a.hand,p=a.grip,peek=a.fake&&f==='feint';
+  const x=1707+101*q-39*p,y=818+22*p;
+  const hand=[1321+148*q,627+92*p];
+  actor('pal',x,y,417,{face:-1,hand,pose:'point',lean:-.09-.22*p+.08*sin(t*7)*a.eye,
+   emote:peek||a.eye>.03?'suspicious':a.changes?'look':'hope',mood:peek?'wink':a.changes?'wow':'happy',gazeX:-1,gazeY:peek?-.41:.48});
+  if(a.eye>0)popMarks(x+129,y-426);
+  if(a.time<3.54||a.changes===0)wantBubble({guest:challengers[0]},2098,337,.83);
+  return
+ }
+ if(f==='trade'){
+  const q=ease(t/1.32),mid=sin(PI*q);
+  actor('pal',1788+33*mid,827,419,{face:-1,hand:[1551,628],pose:'point',emote:'suspicious',mood:'wow',gazeX:-1,gazeY:.31});
+  scaleBox(a,a.heart,mix(1436,weighX[a.heart],q),mix(807,687,q)-176*mid);
+  scaleBox(a,a.duckSide,mix(weighX[a.duckSide],1436,q),mix(687,807,q)+43*mid);
+  return
+ }
+ if(f==='open'){
+  const scoot=379*ease((a.openAge-3.99)/.78)*Number(a.wrong);
+  const left=a.wrong&&a.openAge>4.35;
+  const release=ease((a.openAge-4.31)/.7);
+  if(!left){
+   customerAtCounter('pal',1436,807,a.openAge,{small:true,prize:a.items[a.chosen]})
+  }else{
+   const x=1903-scoot;
+   actor('pal',x,820,392,{face:a.duckOut?1:-1,hand:[x+(a.duckOut?184:-206),658],lean:a.duckOut?.19:-.11,pose:'stand',emote:a.duckOut?'wince':'deadpan',mood:a.duckOut?'wow':'sad',gazeX:a.duckOut?1:-.93,gazeY:a.duckOut?-.45:.58});
+   const setDown=a.duckOut?ease((a.friendAge-a.duckMoment)/.29):0;
+   counterToy('heart',mix(mix(1562,x-226,release),1276,setDown),597+45*release+48*setDown,153-45*setDown,clockTime,0);
+   if(a.duckOut)popMarks(x+97,394)
+  }
+  if(a.wrong&&a.openAge>1.14&&!a.showOther){
+   const from=ease((a.openAge-1.14)/.58);
+   actor('mint',2191+385*(1-from),789,262,{face:-1,run:1-from,pose:'point',emote:'hope',gazeX:-1,gazeY:.25})
+  }
+  if(a.friendAge>0){
+   const u=a.friendAge,slide=a.releasedAt>1.7?1:ease(u/.84),open=ease((u-2.29)/.75),fly=a.duckOut?ease((u-a.duckMoment)/.64):0;
+   const mx=2166+405*(1-slide),my=817-79*sin(PI*fly);
+   actor('mint',mx,my,326,{face:-1,pose:'stand',hand:[mx-188,659-112*fly],both:true,
+    lean:-.15+.12*fly,emote:fly?'delight':'hope',mood:fly?'happy':'normal',gazeX:-.88,gazeY:fly?-.38:.27});
+   const bx=mix(weighX[a.duckSide],1928,ease(u/1.34)),by=710+95*ease(u/1.34)-33*sin(PI*clamp(u/1.34));
+   Packet.draw(c,bx,by,167,{open});
+   if(fly>0){
+    const dy=675-144*fly-155*sin(PI*fly);
+    oval(1950,dy,139,139,Packet.radial(1950,dy,139,'#fff7bc','#ffffb100'));
+    counterToy('duck',1950,dy,fly*166,clockTime,sin(PI*fly));
+    for(let j=0;j<7;j++)star(1950+125*cos(j*6.28/7+u),dy+106*sin(j*6.28/7+u),9*fly,'#fffed3')
+   }
+  }
+  return
+ }
+ const listen=f==='listen',jump=a.done==='bounce';
+ const near=listen?ease((t-.76)/.54):1-ease(t/.58);
+ const wiggle=listen?sin(t*24)*clamp((1.2-t)*4)+sin(t*42)*a.jerk:0;
+ const bx=1436+near*79+wiggle*54,by=listen?805-148*ease(t/.33)-80*near+29*wiggle:584+220*ease(t/.5);
+ const bxPal=listen?1785-near*14:1771+155*ease(t/.43);
+ actor('pal',bxPal,821-105*(jump?sin(PI*clamp(t/.57)):0),429,{face:-1,hand:listen?[bx+72,by-90]:jump?null:[1670,644],
+   both:listen,lean:listen?-.15-.24*near+wiggle*.13:jump?.59:.11,pose:jump?'sit':'stand',mood:listen?'normal':'wow',emote:listen?'listen':jump?'wince':'delight',gazeX:-1,gazeY:listen?.09:-.28});
+ local(bx,by,()=>{
+  Packet.draw(c,0,0,miniWidth,{open:listen?0:1});
+  if(listen)miniPeek(0,-84,51)
+ },wiggle*.23);
+ if(!listen){
+  const q=ease(t/.56);
+  const x=jump?1510+222*sin(PI*q)-700*ease((t-.42)/.6):1510+151*q;
+  const y=jump?537-190*sin(PI*q)+243*ease((t-.57)/.5):533+86*q-168*sin(PI*q);
+  miniBody(x,y,137,q*2*PI,0,true);
+  counterToy(a.items[a.chosen],1540,710,102*ease(t/.48),clockTime,0)
+ }
+}
+function weighView(a){
+ const {x,y,z}=weighCam(a);
+ c.fillStyle='#103749';c.fillRect(0,0,W,H);
+ c.save();c.translate(x+sin(clockTime*68)*a.shock,y+cos(clockTime*71)*a.shock);c.scale(z,z);
+ scaleRoom(a);weighShelf(a);weighGuest(a);lampTrim(a.glow);
+ rushDraw(a);
+ for(const p of a.dust){const f=1-p.t/p.life;star(p.x,p.y,16*f,p.i%2?'#fff':'#ffce52',5)}
+ if(hinted&&weighFree(a)){
+  if(!a.played&&a.time>.38)arrow(weighX[a.heart],456,'站上去压秤');
+  if(a.phase==='locked'&&a.load===a.chosen)arrow(weighCentre,531,'快溜！');
+  if(a.phase==='weigh'&&a.load===a.heart&&a.time-a.seenAt>.47)bold('你  +13g',705,424,36,'#fff796',190,ink,6)
+ }
+ if(hinted&&weighSecond(a)&&a.openAge>1.31){
+  arrow(weighX[a.duckSide],456,'送给朋友？')
+ }
+ if(hinted&&a.phase==='listen'&&a.st>1.08)arrow(1470,346,'蹦出去！');
+ lampChat(a);c.restore();
+ const snap=a.phase==='open'&&(a.wrong?a.duckOut&&a.friendAge>a.duckMoment+.55||!a.showOther&&a.openAge>6.53:a.openAge>4.52)||a.phase==='outcome'&&a.st>(a.done==='catch'?.63:.38);
+ if(!weighPhoto&&snap){
+  const img=document.createElement('canvas');img.width=782;img.height=461;
+  const x0=x+1124*z,y0=y+142*z;
+  img.getContext('2d').drawImage(cv,x0*cv.width/W,y0*cv.height/H,1265*z*cv.width/W,745*z*cv.height/H,0,0,782,461);
+  weighPhoto=img
+ }
+ if(a.flash>.001){c.fillStyle='rgba(255,255,242,'+a.flash*4.7+')';c.fillRect(0,0,W,H)}
+ const control=weighFree(a)||a.phase==='listen'||weighSecond(a);
+ miniHud({...a,phase:control?'weigh':'party',ducks:a.phase==='outcome'?a.ducks:[]});
+ if(paused)return;
+ const tip=weighSecond(a)?a.grace>0?'还能反悔…':'要让他知道吗？':a.phase==='listen'?'被他抓住了':a.phase==='locked'?'咔哒！他真按了':a.phase==='feint'||a.phase==='weigh'?'让他再抽到爱心':'';
+ if(tip&&hinted){
+  const w=tip.length*36+77;
+  slant(L+w/2,T+58,w,72,'#122942ec',19,-.09,'#b2eafd',3);
+  label(tip,L+w/2,T+59,36,'#fff8ca',950,'center',w-31)
+ }
+}
+function weighReport(){
+ const a=S,info=weighStories[a.done],x=W/2,w=Math.min(W-88,1500),s=w/1500;
+ shopBackdrop();sheet(info[0],w,875);
+ local(x,515,()=>{
+  local(-357,-12,()=>{
+   rounded(-310,-225,623,446,17,'white','#badced',3);
+   if(weighPhoto)c.drawImage(weighPhoto,-294,-208,590,348);
+   label(a.caught?'盲盒的额外重量':'今天的最后两盒',0,181,31,'#47647c',900)
+  },-.047);
+  label(info[1],351,-86,41,ink,940,'center',628);
+  label(info[2],351,5,33,'#46667c',840,'center',660);
+  if(a.changes)label('搭子改了 '+a.changes+' 次主意',351,104,35,'#c76730',925,'center',574)
+ },0,s);
+ cta('home',x-264*s,862,419*s,99,'回店门',false);
+ cta('start',x+244*s,862,486*s,112,a.changes||a.caught?'再斗一回':'再来一次')
+}
+
+document.title='捣蛋盲盒机 · V10 · 我刚放下的那盒';
 function command(k){
  if(k==='reel'){reelOpen=true;reelPage=0;return}
  if(reelOpen){
@@ -9162,7 +9790,8 @@ function command(k){
  }
  if(k==='flipMini'&&S.mini){S.showWitness=!S.showWitness;sound('fxFold',.47);return}
  if(k==='duckhop'&&S.mini){miniAct('hide');return}
- if(k==='start'&&(S.mode==='title'||S.mini)||k==='restart'&&S.mini){miniStart();return}
+ if(k==='start'&&(S.mode==='title'||S.weigh)||k==='restart'&&S.weigh){weighStart(S.weigh&&k==='start');return}
+ if(k==='mini'||k==='start'&&S.mini||k==='restart'&&S.mini){miniStart();return}
  if(k==='lamp'||k==='restart'||k==='start'&&S.gold){lampStart();return}
  if(k==='effects'){toggleEffects();return}
  if(k==='fxroom'||k.startsWith('demoFx')){
@@ -9292,6 +9921,7 @@ function paint(dt){
  if(effectsRoom){soundShelf();return}
  if(booth){voiceRoom();return}
  if(S.mode==='title')lampTitle();
+ else if(S.weigh){if(S.mode==='result')weighReport();else weighView(S)}
  else if(S.mini){if(S.mode==='result')miniReport();else{miniScene(S);miniHud(S)}}
  else if(S.gold){if(S.mode==='result')lampReport();else {lampStage();lampControls(S)}}
  else if(S.duel){if(S.mode==='result')duelReport();else duelView()}
